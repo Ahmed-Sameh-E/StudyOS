@@ -333,7 +333,6 @@ function App() {
   );
 
   const commonProps = {
-  const commonProps = {
   data,
   stats,
   nextTask,
