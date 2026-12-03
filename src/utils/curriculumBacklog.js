@@ -8,10 +8,10 @@ export const ACTIONS = {
 };
 
 const ACTION_LABELS = {
-  study: "Study",
-  practice: "Practice",
-  review: "Review",
-  master: "Master",
+  [ACTIONS.STUDY]: "Study",
+  [ACTIONS.PRACTICE]: "Practice",
+  [ACTIONS.REVIEW]: "Review",
+  [ACTIONS.MASTER]: "Master",
 };
 
 export const getActionLabel = (action) =>
@@ -31,14 +31,9 @@ const flattenCurriculumNodes = (
       continue;
     }
 
-    const currentPath = [
-      ...path,
-      {
-        id: node.id,
-        type: node.type,
-        title: node.title,
-      },
-    ];
+    const currentPath = node.title
+      ? [...path, node.title]
+      : path;
 
     if (node.type === "lesson") {
       result.push({
@@ -100,21 +95,23 @@ const getLessonState = (lesson) => {
     return "not-taught";
   }
 
-  const missing = getMissingActions(lesson);
-
-  if (missing.length === 0) {
-    return "complete";
-  }
-
   if (!lesson.studied) {
     return "severe";
   }
 
-  if (!lesson.practiced || !lesson.reviewed) {
+  if (!lesson.practiced) {
     return "medium";
   }
 
-  return "review";
+  if (!lesson.reviewed) {
+    return "review";
+  }
+
+  if (!lesson.mastered) {
+    return "mastery";
+  }
+
+  return "complete";
 };
 
 const getStateLabel = (state) => {
@@ -127,6 +124,9 @@ const getStateLabel = (state) => {
 
     case "review":
       return "Needs review";
+
+    case "mastery":
+      return "Needs mastery";
 
     case "complete":
       return "Complete";
@@ -246,14 +246,13 @@ const buildLessonItem = ({
     subjectId,
 
     title: lesson.title,
-
     type: lesson.type,
 
-    taught: lesson.taught,
-    studied: lesson.studied,
-    practiced: lesson.practiced,
-    reviewed: lesson.reviewed,
-    mastered: lesson.mastered,
+    taught: Boolean(lesson.taught),
+    studied: Boolean(lesson.studied),
+    practiced: Boolean(lesson.practiced),
+    reviewed: Boolean(lesson.reviewed),
+    mastered: Boolean(lesson.mastered),
 
     state,
     stateLabel: getStateLabel(state),
@@ -274,7 +273,9 @@ const buildLessonItem = ({
     lastHistoryDate:
       getLastHistoryDate(lesson)?.toISOString() || null,
 
-    path: lesson.path,
+    path: Array.isArray(lesson.path)
+      ? lesson.path
+      : [lesson.title],
 
     score:
       getAgeScore(lesson) +
@@ -343,6 +344,10 @@ export const getBacklogSummary = (
 
     review: backlog.filter(
       (item) => item.state === "review",
+    ).length,
+
+    mastery: backlog.filter(
+      (item) => item.state === "mastery",
     ).length,
 
     studyNeeded: backlog.filter(
