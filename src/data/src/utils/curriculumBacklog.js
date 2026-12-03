@@ -1,0 +1,383 @@
+import { safeDate, studyNow, todayKey } from '../data/studyData'
+
+const ACTIONS = {
+  STUDY: 'study',
+  PRACTICE: 'practice',
+  REVIEW: 'review',
+  MASTER: 'master',
+}
+
+const ACTION_LABELS = {
+  [ACTIONS.STUDY]: 'مذاكرة',
+  [ACTIONS.PRACTICE]: 'حل',
+  [ACTIONS.REVIEW]: 'مراجعة',
+  [ACTIONS.MASTER]: 'إتقان',
+}
+
+const flattenCurriculumNodes = (
+  nodes,
+  path = [],
+  result = []
+) => {
+  if (!Array.isArray(nodes)) {
+    return result
+  }
+
+  for (const node of nodes) {
+    if (!node || typeof node !== 'object') {
+      continue
+    }
+
+    const currentPath = [
+      ...path,
+      {
+        id: node.id,
+        type: node.type,
+        title: node.title,
+      },
+    ]
+
+    if (node.type === 'lesson') {
+      result.push({
+        ...node,
+        path: currentPath,
+      })
+
+      continue
+    }
+
+    flattenCurriculumNodes(
+      node.children,
+      currentPath,
+      result
+    )
+  }
+
+  return result
+}
+
+export const getCurriculumLessons = (curriculum) => {
+  if (!curriculum || typeof curriculum !== 'object') {
+    return []
+  }
+
+  return flattenCurriculumNodes(
+    curriculum.children || []
+  )
+}
+
+export const getMissingActions = (lesson) => {
+  if (!lesson || lesson.type !== 'lesson') {
+    return []
+  }
+
+  const missing = []
+
+  if (!lesson.studied) {
+    missing.push(ACTIONS.STUDY)
+  }
+
+  if (!lesson.practiced) {
+    missing.push(ACTIONS.PRACTICE)
+  }
+
+  if (!lesson.reviewed) {
+    missing.push(ACTIONS.REVIEW)
+  }
+
+  if (!lesson.mastered) {
+    missing.push(ACTIONS.MASTER)
+  }
+
+  return missing
+}
+
+const getLessonState = (lesson) => {
+  if (!lesson.taught) {
+    return 'not-taught'
+  }
+
+  const missing = getMissingActions(lesson)
+
+  if (missing.length === 0) {
+    return 'complete'
+  }
+
+  if (!lesson.studied) {
+    return 'severe'
+  }
+
+  if (!lesson.practiced || !lesson.reviewed) {
+    return 'medium'
+  }
+
+  return 'review'
+}
+
+const getStateLabel = (state) => {
+  switch (state) {
+    case 'severe':
+      return 'يحتاج بداية'
+
+    case 'medium':
+      return 'يحتاج متابعة'
+
+    case 'review':
+      return 'يحتاج مراجعة'
+
+    case 'complete':
+      return 'مكتمل'
+
+    case 'not-taught':
+    default:
+      return 'لم يُشرح بعد'
+  }
+}
+
+const getLastHistoryDate = (lesson) => {
+  if (!Array.isArray(lesson.history)) {
+    return null
+  }
+
+  let latest = null
+
+  for (const item of lesson.history) {
+    const date = safeDate(item?.date)
+
+    if (!date) {
+      continue
+    }
+
+    if (!latest || date > latest) {
+      latest = date
+    }
+  }
+
+  return latest
+}
+
+const getAgeScore = (lesson) => {
+  const lastHistoryDate = getLastHistoryDate(lesson)
+
+  if (!lastHistoryDate) {
+    return 40
+  }
+
+  const now = studyNow()
+
+  const difference =
+    now.getTime() - lastHistoryDate.getTime()
+
+  const days = Math.max(
+    0,
+    Math.floor(difference / 86400000)
+  )
+
+  if (days >= 14) return 40
+  if (days >= 8) return 30
+  if (days >= 4) return 20
+  if (days >= 1) return 10
+
+  return 5
+}
+
+const getMissingScore = (lesson) => {
+  if (!lesson.taught) {
+    return 0
+  }
+
+  if (!lesson.studied) {
+    return 40
+  }
+
+  if (!lesson.practiced) {
+    return 25
+  }
+
+  if (!lesson.reviewed) {
+    return 15
+  }
+
+  if (!lesson.mastered) {
+    return 8
+  }
+
+  return 0
+}
+
+const getProgress = (lesson) => {
+  if (!lesson.taught) {
+    return 0
+  }
+
+  const completedSteps = [
+    lesson.studied,
+    lesson.practiced,
+    lesson.reviewed,
+    lesson.mastered,
+  ].filter(Boolean).length
+
+  return Math.round(
+    (completedSteps / 4) * 100
+  )
+}
+
+const getNextAction = (lesson) => {
+  const missing = getMissingActions(lesson)
+
+  return missing[0] || null
+}
+
+const buildLessonItem = ({
+  lesson,
+  subjectId,
+  curriculumId,
+}) => {
+  const missingActions = getMissingActions(lesson)
+  const state = getLessonState(lesson)
+
+  return {
+    id: lesson.id,
+    curriculumId,
+    subjectId,
+
+    title: lesson.title,
+
+    type: lesson.type,
+
+    taught: lesson.taught,
+    studied: lesson.studied,
+    practiced: lesson.practiced,
+    reviewed: lesson.reviewed,
+    mastered: lesson.mastered,
+
+    state,
+    stateLabel: getStateLabel(state),
+
+    progress: getProgress(lesson),
+
+    missingActions,
+    missingActionLabels: missingActions.map(
+      (action) => ACTION_LABELS[action]
+    ),
+
+    nextAction: getNextAction(lesson),
+    nextActionLabel:
+      ACTION_LABELS[getNextAction(lesson)] || null,
+
+    lastHistoryDate:
+      getLastHistoryDate(lesson)?.toISOString() || null,
+
+    path: lesson.path,
+
+    score:
+      getAgeScore(lesson) +
+      getMissingScore(lesson),
+  }
+}
+
+export const buildStudyBacklog = (
+  curriculum = []
+) => {
+  const backlog = []
+
+  if (!Array.isArray(curriculum)) {
+    return backlog
+  }
+
+  for (const subjectCurriculum of curriculum) {
+    if (
+      !subjectCurriculum ||
+      typeof subjectCurriculum !== 'object'
+    ) {
+      continue
+    }
+
+    const lessons = getCurriculumLessons(
+      subjectCurriculum
+    )
+
+    for (const lesson of lessons) {
+      if (!lesson.taught) {
+        continue
+      }
+
+      const item = buildLessonItem({
+        lesson,
+        subjectId: subjectCurriculum.subjectId,
+        curriculumId: subjectCurriculum.id,
+      })
+
+      if (item.state !== 'complete') {
+        backlog.push(item)
+      }
+    }
+  }
+
+  return backlog.sort(
+    (a, b) => b.score - a.score
+  )
+}
+
+export const getBacklogSummary = (
+  curriculum = []
+) => {
+  const backlog = buildStudyBacklog(curriculum)
+
+  return {
+    total: backlog.length,
+
+    severe: backlog.filter(
+      (item) => item.state === 'severe'
+    ).length,
+
+    medium: backlog.filter(
+      (item) => item.state === 'medium'
+    ).length,
+
+    review: backlog.filter(
+      (item) => item.state === 'review'
+    ).length,
+
+    studyNeeded: backlog.filter(
+      (item) =>
+        item.missingActions.includes(
+          ACTIONS.STUDY
+        )
+    ).length,
+
+    practiceNeeded: backlog.filter(
+      (item) =>
+        item.missingActions.includes(
+          ACTIONS.PRACTICE
+        )
+    ).length,
+
+    reviewNeeded: backlog.filter(
+      (item) =>
+        item.missingActions.includes(
+          ACTIONS.REVIEW
+        )
+    ).length,
+
+    masteryNeeded: backlog.filter(
+      (item) =>
+        item.missingActions.includes(
+          ACTIONS.MASTER
+        )
+    ).length,
+  }
+}
+
+export const getBestBacklogItem = (
+  curriculum = []
+) => {
+  const backlog = buildStudyBacklog(curriculum)
+
+  return backlog[0] || null
+}
+
+export const getActionLabel = (action) =>
+  ACTION_LABELS[action] || action
+
+export { ACTIONS }
