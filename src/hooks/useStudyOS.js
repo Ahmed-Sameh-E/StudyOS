@@ -215,6 +215,114 @@ export function useStudyOS() {
     [update]
   )
 
+  // Curriculum lesson progress
+  const updateCurriculumLesson = useCallback(
+    (
+      subjectId,
+      lessonId,
+      action,
+      durationMinutes = 0
+    ) =>
+      update((current) => {
+        const validActions = [
+          'study',
+          'practice',
+          'review',
+          'master',
+        ]
+
+        if (!validActions.includes(action)) {
+          return current
+        }
+
+        let changed = false
+
+        const updateNodes = (nodes) => {
+          if (!Array.isArray(nodes)) {
+            return nodes
+          }
+
+          return nodes.map((node) => {
+            if (!node || typeof node !== 'object') {
+              return node
+            }
+
+            if (node.type === 'lesson') {
+              if (node.id !== lessonId) {
+                return node
+              }
+
+              changed = true
+
+              const now = studyNow().toISOString()
+
+              const historyItem = {
+                id: makeId(),
+                action,
+                date: now,
+                durationMinutes:
+                  Number.isFinite(durationMinutes) &&
+                  durationMinutes >= 0
+                    ? durationMinutes
+                    : 0,
+              }
+
+              return {
+                ...node,
+
+                [action === 'study'
+                  ? 'studied'
+                  : action === 'practice'
+                    ? 'practiced'
+                    : action === 'review'
+                      ? 'reviewed'
+                      : 'mastered']: true,
+
+                history: [
+                  ...(Array.isArray(node.history)
+                    ? node.history
+                    : []),
+                  historyItem,
+                ],
+              }
+            }
+
+            return {
+              ...node,
+              children: updateNodes(node.children),
+            }
+          })
+        }
+
+        const curriculum = current.curriculum.map(
+          (subjectCurriculum) => {
+            if (
+              subjectCurriculum.subjectId !== subjectId
+            ) {
+              return subjectCurriculum
+            }
+
+            return {
+              ...subjectCurriculum,
+              children: updateNodes(
+                subjectCurriculum.children
+              ),
+            }
+          }
+        )
+
+        if (!changed) {
+          return current
+        }
+
+        return {
+          ...current,
+          curriculum,
+        }
+      }),
+    [update]
+  )
+
   // Settings
   const setSetting = useCallback(
     (key, value) =>
@@ -305,6 +413,7 @@ export function useStudyOS() {
     },
     [setTimer]
   )
+
   // Import backup
   const importData = useCallback(
     (next) => {
@@ -327,26 +436,26 @@ export function useStudyOS() {
   }, [update])
 
   // Smart study plan
-const nextTask = useMemo(
-  () => getNextTask(data.tasks),
-  [data.tasks]
-)
+  const nextTask = useMemo(
+    () => getNextTask(data.tasks),
+    [data.tasks]
+  )
 
-// Study backlog
-const backlog = useMemo(
-  () => buildStudyBacklog(data.curriculum),
-  [data.curriculum]
-)
+  // Study backlog
+  const backlog = useMemo(
+    () => buildStudyBacklog(data.curriculum),
+    [data.curriculum]
+  )
 
-const backlogSummary = useMemo(
-  () => getBacklogSummary(data.curriculum),
-  [data.curriculum]
-)
+  const backlogSummary = useMemo(
+    () => getBacklogSummary(data.curriculum),
+    [data.curriculum]
+  )
 
-const bestBacklogItem = useMemo(
-  () => getBestBacklogItem(data.curriculum),
-  [data.curriculum]
-)
+  const bestBacklogItem = useMemo(
+    () => getBestBacklogItem(data.curriculum),
+    [data.curriculum]
+  )
 
   // Statistics
   const stats = useMemo(() => {
@@ -502,29 +611,35 @@ const bestBacklogItem = useMemo(
       : data.timer.remainingSeconds
 
   return {
-  data,
-  update,
-  add,
-  edit,
-  remove,
-  toggleTask,
-  toggleSubtask,
-  setSetting,
-  setTimer,
-  startTimer,
-  pauseTimer,
-  resetTimer,
-  importData,
-  reset,
-  stats,
-  nextTask,
+    data,
+    update,
+    add,
+    edit,
+    remove,
 
-  backlog,
-  backlogSummary,
-  bestBacklogItem,
+    toggleTask,
+    toggleSubtask,
 
-  timerRemainingSeconds,
-  storageWarning,
-  clearStorageWarning: () => setStorageWarning(null),
+    updateCurriculumLesson,
+
+    setSetting,
+    setTimer,
+    startTimer,
+    pauseTimer,
+    resetTimer,
+
+    importData,
+    reset,
+
+    stats,
+    nextTask,
+
+    backlog,
+    backlogSummary,
+    bestBacklogItem,
+
+    timerRemainingSeconds,
+    storageWarning,
+    clearStorageWarning: () => setStorageWarning(null),
   }
 }
