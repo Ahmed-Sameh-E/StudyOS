@@ -333,17 +333,24 @@ function App() {
   );
 
   const commonProps = {
-    data,
-    stats,
-    nextTask,
-    app,
-    notify,
-    openModal,
-    navigate,
-    subjectById,
-    subjectLabel,
-    toggleComplete,
-  };
+  const commonProps = {
+  data,
+  stats,
+  nextTask,
+  app,
+  notify,
+  openModal,
+  navigate,
+  subjectById,
+  subjectLabel,
+  toggleComplete,
+
+  addCurriculumNode: app.addCurriculumNode,
+  addCurriculumLessons: app.addCurriculumLessons,
+  renameCurriculumNode: app.renameCurriculumNode,
+  deleteCurriculumNode: app.deleteCurriculumNode,
+  setCurriculumTaught: app.setCurriculumTaught,
+};
 
   return (
     <div className="app-shell">
