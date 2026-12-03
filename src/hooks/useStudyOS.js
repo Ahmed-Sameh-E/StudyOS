@@ -8,6 +8,7 @@ import {
   todayKey,
   studyNow,
   validateData,
+  migrateStoredData,
 } from '../data/studyData'
 import { getNextTask } from '../utils/taskScoring'
 
@@ -297,15 +298,15 @@ export function useStudyOS() {
     },
     [setTimer]
   )
-
   // Import backup
   const importData = useCallback(
     (next) => {
-      const valid = JSON.parse(JSON.stringify(next))
+      const copied = JSON.parse(JSON.stringify(next))
+      const migrated = migrateStoredData(copied)
 
-      validateData(valid)
+      validateData(migrated)
 
-      update(valid)
+      update(migrated)
 
       setStorageWarning(null)
     },
