@@ -29,7 +29,6 @@ export function useStudyOS() {
   const latest = useRef(data)
   latest.current = data
 
-  // Save data
   useEffect(() => {
     if (!safeWriteStorage(data)) {
       setStorageWarning(
@@ -40,7 +39,6 @@ export function useStudyOS() {
     }
   }, [data])
 
-  // Update timer every second
   useEffect(() => {
     if (!data.timer.isRunning) return undefined
 
@@ -51,7 +49,6 @@ export function useStudyOS() {
     return () => window.clearInterval(timer)
   }, [data.timer.isRunning])
 
-  // Complete timer
   useEffect(() => {
     if (!data.timer.isRunning || !data.timer.endAt) return
 
@@ -111,7 +108,6 @@ export function useStudyOS() {
     }
   }, [minuteNow])
 
-  // General updates
   const update = useCallback((updater) => {
     setData((current) =>
       typeof updater === 'function'
@@ -215,6 +211,307 @@ export function useStudyOS() {
     [update]
   )
 
+  // Curriculum helpers
+  const updateCurriculumTree = useCallback(
+    (subjectId, transformer) =>
+      update((current) => {
+        const subjectIndex = current.curriculum.findIndex(
+          (subjectCurriculum) =>
+            subjectCurriculum.subjectId === subjectId
+        )
+
+        if (subjectIndex === -1) {
+          return current
+        }
+
+        const subjectCurriculum =
+          current.curriculum[subjectIndex]
+
+        const nextChildren = transformer(
+          subjectCurriculum.children || []
+        )
+
+        if (nextChildren === subjectCurriculum.children) {
+          return current
+        }
+
+        const curriculum = [...current.curriculum]
+
+        curriculum[subjectIndex] = {
+          ...subjectCurriculum,
+          children: nextChildren,
+        }
+
+        return {
+          ...current,
+          curriculum,
+        }
+      }),
+    [update]
+  )
+
+  const updateNodes = useCallback((nodes, targetId, updater) => {
+    if (!Array.isArray(nodes)) {
+      return {
+        nodes,
+        changed: false,
+      }
+    }
+
+    let changed = false
+
+    const nextNodes = nodes.map((node) => {
+      if (!node || typeof node !== 'object') {
+        return node
+      }
+
+      if (node.id === targetId) {
+        changed = true
+        return updater(node)
+      }
+
+      if (Array.isArray(node.children)) {
+        const result = updateNodes(
+          node.children,
+          targetId,
+          updater
+        )
+
+        if (result.changed) {
+          changed = true
+
+          return {
+            ...node,
+            children: result.nodes,
+          }
+        }
+      }
+
+      return node
+    })
+
+    return {
+      nodes: changed ? nextNodes : nodes,
+      changed,
+    }
+  }, [])
+
+  // Add curriculum node
+  const addCurriculumNode = useCallback(
+    (
+      subjectId,
+      parentId,
+      {
+        type,
+        title,
+        taught = false,
+      }
+    ) =>
+      updateCurriculumTree(subjectId, (nodes) => {
+        const node = {
+          id: makeId(),
+          type,
+          title: title || 'New item',
+        }
+
+        if (type === 'lesson') {
+          Object.assign(node, {
+            taught,
+            studied: false,
+            practiced: false,
+            reviewed: false,
+            mastered: false,
+            history: [],
+          })
+        } else {
+          node.children = []
+        }
+
+        if (!parentId) {
+          return [...nodes, node]
+        }
+
+        const result = updateNodes(
+          nodes,
+          parentId,
+          (parent) => ({
+            ...parent,
+            children: [
+              ...(Array.isArray(parent.children)
+                ? parent.children
+                : []),
+              node,
+            ],
+          })
+        )
+
+        return result.changed ? result.nodes : nodes
+      }),
+    [updateCurriculumTree, updateNodes]
+  )
+
+  // Add multiple generated lessons
+  const addCurriculumLessons = useCallback(
+    (subjectId, parentId, count = 1, startNumber = null) =>
+      updateCurriculumTree(subjectId, (nodes) => {
+        const safeCount = Math.max(
+          1,
+          Math.min(100, Number(count) || 1)
+        )
+
+        const createLessons = (existingChildren = []) => {
+          const lessons = existingChildren.filter(
+            (node) => node?.type === 'lesson'
+          )
+
+          const initialNumber =
+            startNumber ||
+            lessons.length + 1
+
+          return Array.from(
+            { length: safeCount },
+            (_, index) => ({
+              id: makeId(),
+              type: 'lesson',
+              title: `Lesson ${
+                initialNumber + index
+              }`,
+              taught: false,
+              studied: false,
+              practiced: false,
+              reviewed: false,
+              mastered: false,
+              history: [],
+            })
+          )
+        }
+
+        if (!parentId) {
+          return [
+            ...nodes,
+            ...createLessons(nodes),
+          ]
+        }
+
+        const result = updateNodes(
+          nodes,
+          parentId,
+          (parent) => ({
+            ...parent,
+            children: [
+              ...(Array.isArray(parent.children)
+                ? parent.children
+                : []),
+              ...createLessons(parent.children),
+            ],
+          })
+        )
+
+        return result.changed ? result.nodes : nodes
+      }),
+    [updateCurriculumTree, updateNodes]
+  )
+
+  // Rename curriculum node
+  const renameCurriculumNode = useCallback(
+    (subjectId, nodeId, title) =>
+      updateCurriculumTree(subjectId, (nodes) => {
+        const nextTitle = String(title || '').trim()
+
+        if (!nextTitle) {
+          return nodes
+        }
+
+        const result = updateNodes(
+          nodes,
+          nodeId,
+          (node) => ({
+            ...node,
+            title: nextTitle,
+          })
+        )
+
+        return result.changed ? result.nodes : nodes
+      }),
+    [updateCurriculumTree, updateNodes]
+  )
+
+  // Delete curriculum node
+  const deleteCurriculumNode = useCallback(
+    (subjectId, nodeId) =>
+      updateCurriculumTree(subjectId, (nodes) => {
+        const removeNode = (items) => {
+          if (!Array.isArray(items)) {
+            return {
+              nodes: items,
+              changed: false,
+            }
+          }
+
+          let changed = false
+
+          const next = []
+
+          for (const node of items) {
+            if (!node || typeof node !== 'object') {
+              next.push(node)
+              continue
+            }
+
+            if (node.id === nodeId) {
+              changed = true
+              continue
+            }
+
+            if (Array.isArray(node.children)) {
+              const result = removeNode(node.children)
+
+              if (result.changed) {
+                changed = true
+
+                next.push({
+                  ...node,
+                  children: result.nodes,
+                })
+
+                continue
+              }
+            }
+
+            next.push(node)
+          }
+
+          return {
+            nodes: changed ? next : items,
+            changed,
+          }
+        }
+
+        const result = removeNode(nodes)
+
+        return result.changed ? result.nodes : nodes
+      }),
+    [updateCurriculumTree]
+  )
+
+  // Mark lesson as taught / not taught
+  const setCurriculumTaught = useCallback(
+    (subjectId, lessonId, taught) =>
+      updateCurriculumTree(subjectId, (nodes) => {
+        const result = updateNodes(
+          nodes,
+          lessonId,
+          (node) => ({
+            ...node,
+            taught: Boolean(taught),
+          })
+        )
+
+        return result.changed ? result.nodes : nodes
+      }),
+    [updateCurriculumTree, updateNodes]
+  )
+
   // Curriculum lesson progress
   const updateCurriculumLesson = useCallback(
     (
@@ -237,7 +534,7 @@ export function useStudyOS() {
 
         let changed = false
 
-        const updateNodes = (nodes) => {
+        const updateNodesRecursive = (nodes) => {
           if (!Array.isArray(nodes)) {
             return nodes
           }
@@ -267,17 +564,18 @@ export function useStudyOS() {
                     : 0,
               }
 
-              return {
-                ...node,
-
-                [action === 'study'
+              const field =
+                action === 'study'
                   ? 'studied'
                   : action === 'practice'
                     ? 'practiced'
                     : action === 'review'
                       ? 'reviewed'
-                      : 'mastered']: true,
+                      : 'mastered'
 
+              return {
+                ...node,
+                [field]: true,
                 history: [
                   ...(Array.isArray(node.history)
                     ? node.history
@@ -289,7 +587,9 @@ export function useStudyOS() {
 
             return {
               ...node,
-              children: updateNodes(node.children),
+              children: updateNodesRecursive(
+                node.children
+              ),
             }
           })
         }
@@ -304,7 +604,7 @@ export function useStudyOS() {
 
             return {
               ...subjectCurriculum,
-              children: updateNodes(
+              children: updateNodesRecursive(
                 subjectCurriculum.children
               ),
             }
@@ -367,12 +667,9 @@ export function useStudyOS() {
         ...current.timer,
         remainingSeconds: remaining,
         isRunning: true,
-
-        // Corrected study date
         startedAt:
-          current.timer.startedAt || studyNow().toISOString(),
-
-        // Real device time for accurate countdown
+          current.timer.startedAt ||
+          studyNow().toISOString(),
         endAt: new Date(
           startedAt + remaining * 1000
         ).toISOString(),
@@ -388,7 +685,8 @@ export function useStudyOS() {
       ? Math.max(
           0,
           Math.ceil(
-            (new Date(timer.endAt).getTime() - Date.now()) / 1000
+            (new Date(timer.endAt).getTime() - Date.now()) /
+              1000
           )
         )
       : timer.remainingSeconds
@@ -402,7 +700,10 @@ export function useStudyOS() {
 
   // Reset timer
   const resetTimer = useCallback(
-    (durationSeconds = latest.current.timer.durationSeconds) => {
+    (
+      durationSeconds =
+        latest.current.timer.durationSeconds
+    ) => {
       setTimer({
         durationSeconds,
         remainingSeconds: durationSeconds,
@@ -460,22 +761,17 @@ export function useStudyOS() {
   // Statistics
   const stats = useMemo(() => {
     const now = studyNow()
-
     const today = todayKey(now)
 
-    // Week starts on Monday
     const weekStart = new Date(now)
-
     const dayOfWeek = (now.getDay() + 6) % 7
 
     weekStart.setDate(now.getDate() - dayOfWeek)
     weekStart.setHours(0, 0, 0, 0)
 
     const weekEnd = new Date(weekStart)
-
     weekEnd.setDate(weekEnd.getDate() + 7)
 
-    // Current month
     const monthStart = new Date(
       now.getFullYear(),
       now.getMonth(),
@@ -489,24 +785,27 @@ export function useStudyOS() {
     )
 
     const sessions = data.sessions.filter((session) =>
-      Number.isFinite(new Date(session.completedAt).getTime())
+      Number.isFinite(
+        new Date(session.completedAt).getTime()
+      )
     )
 
-    // Minutes for a specific day
     const dayMinutes = (dateKey) =>
       sessions
         .filter(
           (session) =>
-            todayKey(new Date(session.completedAt)) === dateKey
+            todayKey(
+              new Date(session.completedAt)
+            ) === dateKey
         )
         .reduce(
-          (sum, session) => sum + session.durationMinutes,
+          (sum, session) =>
+            sum + session.durationMinutes,
           0
         )
 
     const daily = dayMinutes(today)
 
-    // Weekly minutes
     const weekly = sessions
       .filter((session) => {
         const date = new Date(session.completedAt)
@@ -514,11 +813,11 @@ export function useStudyOS() {
         return date >= weekStart && date < weekEnd
       })
       .reduce(
-        (sum, session) => sum + session.durationMinutes,
+        (sum, session) =>
+          sum + session.durationMinutes,
         0
       )
 
-    // Monthly minutes
     const monthly = sessions
       .filter((session) => {
         const date = new Date(session.completedAt)
@@ -526,18 +825,20 @@ export function useStudyOS() {
         return date >= monthStart && date < monthEnd
       })
       .reduce(
-        (sum, session) => sum + session.durationMinutes,
+        (sum, session) =>
+          sum + session.durationMinutes,
         0
       )
 
-    // Current streak
     let streak = 0
 
     const cursor = new Date(now)
 
     const studiedToday = sessions.some(
       (session) =>
-        todayKey(new Date(session.completedAt)) === today
+        todayKey(
+          new Date(session.completedAt)
+        ) === today
     )
 
     if (!studiedToday) {
@@ -547,22 +848,23 @@ export function useStudyOS() {
     while (
       sessions.some(
         (session) =>
-          todayKey(new Date(session.completedAt)) ===
-          todayKey(cursor)
+          todayKey(
+            new Date(session.completedAt)
+          ) === todayKey(cursor)
       )
     ) {
       streak += 1
-
       cursor.setDate(cursor.getDate() - 1)
     }
 
-    // Longest streak
     let longest = 0
 
     const activeDays = [
       ...new Set(
         sessions.map((session) =>
-          todayKey(new Date(session.completedAt))
+          todayKey(
+            new Date(session.completedAt)
+          )
         )
       ),
     ].sort()
@@ -578,13 +880,15 @@ export function useStudyOS() {
           (date - prior) / 86400000
         )
 
-        chain = delta === 1 ? chain + 1 : 1
+        chain =
+          delta === 1
+            ? chain + 1
+            : 1
       } else {
         chain = 1
       }
 
       longest = Math.max(longest, chain)
-
       prior = date
     })
 
@@ -598,13 +902,13 @@ export function useStudyOS() {
     }
   }, [data.sessions])
 
-  // Timer display
   const timerRemainingSeconds =
     data.timer.isRunning && data.timer.endAt
       ? Math.max(
           0,
           Math.ceil(
-            (new Date(data.timer.endAt).getTime() - minuteNow) /
+            (new Date(data.timer.endAt).getTime() -
+              minuteNow) /
               1000
           )
         )
@@ -621,6 +925,12 @@ export function useStudyOS() {
     toggleSubtask,
 
     updateCurriculumLesson,
+
+    addCurriculumNode,
+    addCurriculumLessons,
+    renameCurriculumNode,
+    deleteCurriculumNode,
+    setCurriculumTaught,
 
     setSetting,
     setTimer,
@@ -640,6 +950,7 @@ export function useStudyOS() {
 
     timerRemainingSeconds,
     storageWarning,
-    clearStorageWarning: () => setStorageWarning(null),
+    clearStorageWarning: () =>
+      setStorageWarning(null),
   }
 }
