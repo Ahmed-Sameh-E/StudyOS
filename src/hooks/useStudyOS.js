@@ -10,7 +10,14 @@ import {
   validateData,
   migrateStoredData,
 } from '../data/studyData'
+
 import { getNextTask } from '../utils/taskScoring'
+
+import {
+  buildStudyBacklog,
+  getBacklogSummary,
+  getBestBacklogItem,
+} from '../utils/curriculumBacklog'
 
 export function useStudyOS() {
   const initial = useMemo(() => safeReadStorage(), [])
@@ -320,10 +327,26 @@ export function useStudyOS() {
   }, [update])
 
   // Smart study plan
-  const nextTask = useMemo(
-    () => getNextTask(data.tasks),
-    [data.tasks]
-  )
+const nextTask = useMemo(
+  () => getNextTask(data.tasks),
+  [data.tasks]
+)
+
+// Study backlog
+const backlog = useMemo(
+  () => buildStudyBacklog(data.curriculum),
+  [data.curriculum]
+)
+
+const backlogSummary = useMemo(
+  () => getBacklogSummary(data.curriculum),
+  [data.curriculum]
+)
+
+const bestBacklogItem = useMemo(
+  () => getBestBacklogItem(data.curriculum),
+  [data.curriculum]
+)
 
   // Statistics
   const stats = useMemo(() => {
@@ -479,24 +502,29 @@ export function useStudyOS() {
       : data.timer.remainingSeconds
 
   return {
-    data,
-    update,
-    add,
-    edit,
-    remove,
-    toggleTask,
-    toggleSubtask,
-    setSetting,
-    setTimer,
-    startTimer,
-    pauseTimer,
-    resetTimer,
-    importData,
-    reset,
-    stats,
-    nextTask,
-    timerRemainingSeconds,
-    storageWarning,
-    clearStorageWarning: () => setStorageWarning(null),
+  data,
+  update,
+  add,
+  edit,
+  remove,
+  toggleTask,
+  toggleSubtask,
+  setSetting,
+  setTimer,
+  startTimer,
+  pauseTimer,
+  resetTimer,
+  importData,
+  reset,
+  stats,
+  nextTask,
+
+  backlog,
+  backlogSummary,
+  bestBacklogItem,
+
+  timerRemainingSeconds,
+  storageWarning,
+  clearStorageWarning: () => setStorageWarning(null),
   }
 }
