@@ -357,66 +357,137 @@ export function useStudyOS() {
 
   // Add multiple generated lessons
   const addCurriculumLessons = useCallback(
-    (subjectId, parentId, count = 1, startNumber = null) =>
-      updateCurriculumTree(subjectId, (nodes) => {
-        const safeCount = Math.max(
-          1,
-          Math.min(100, Number(count) || 1)
-        )
+  (
+    subjectId,
+    parentId,
+    count = 1,
+  ) => {
+    const safeCount = Math.max(
+      0,
+      Math.min(
+        50,
+        Number(count) || 0,
+      ),
+    );
 
-        const createLessons = (existingChildren = []) => {
-          const lessons = existingChildren.filter(
-            (node) => node?.type === 'lesson'
-          )
+    if (!safeCount) {
+      return;
+    }
 
-          const initialNumber =
-            startNumber ||
-            lessons.length + 1
+    updateCurriculumTree(
+      subjectId,
+      (nodes) => {
+        const existingLessonCount =
+          parentId
+            ? (() => {
+                let count = 0;
 
-          return Array.from(
-            { length: safeCount },
-            (_, index) => ({
-              id: makeId(),
-              type: 'lesson',
-              title: `Lesson ${
-                initialNumber + index
-              }`,
-              taught: false,
-              studied: false,
-              practiced: false,
-              reviewed: false,
-              mastered: false,
-              history: [],
-            })
-          )
+                const walk = (items) => {
+                  if (!Array.isArray(items)) {
+                    return;
+                  }
+
+                  for (const item of items) {
+                    if (
+                      item.id ===
+                      parentId
+                    ) {
+                      count =
+                        Array.isArray(
+                          item.children,
+                        )
+                          ? item.children.filter(
+                              (child) =>
+                                child.type ===
+                                "lesson",
+                            ).length
+                          : 0;
+
+                      return;
+                    }
+
+                    if (
+                      item.children?.length
+                    ) {
+                      walk(
+                        item.children,
+                      );
+                    }
+                  }
+                };
+
+                walk(nodes);
+
+                return count;
+              })()
+            : nodes.filter(
+                (node) =>
+                  node.type ===
+                  "lesson",
+              ).length;
+
+        let result = nodes;
+
+        for (
+          let index = 0;
+          index < safeCount;
+          index += 1
+        ) {
+          const lessonNumber =
+            existingLessonCount +
+            index +
+            1;
+
+          const lesson = {
+            id: makeId(),
+            type: "lesson",
+            title: `Lesson ${lessonNumber}`,
+            taught: false,
+            studied: false,
+            practiced: false,
+            reviewed: false,
+            mastered: false,
+            history: [],
+          };
+
+          if (!parentId) {
+            result = [
+              ...result,
+              lesson,
+            ];
+            continue;
+          }
+
+          const updated =
+            updateNodes(
+              result,
+              parentId,
+              (parent) => ({
+                ...parent,
+                children: [
+                  ...(Array.isArray(
+                    parent.children,
+                  )
+                    ? parent.children
+                    : []),
+                  lesson,
+                ],
+              }),
+            );
+
+          if (updated.changed) {
+            result =
+              updated.nodes;
+          }
         }
 
-        if (!parentId) {
-          return [
-            ...nodes,
-            ...createLessons(nodes),
-          ]
-        }
-
-        const result = updateNodes(
-          nodes,
-          parentId,
-          (parent) => ({
-            ...parent,
-            children: [
-              ...(Array.isArray(parent.children)
-                ? parent.children
-                : []),
-              ...createLessons(parent.children),
-            ],
-          })
-        )
-
-        return result.changed ? result.nodes : nodes
-      }),
-    [updateCurriculumTree, updateNodes]
-  )
-
+        return result;
+      },
+    );
+  },
+  [updateCurriculumTree, updateNodes],
+);
+  
   // Rename curriculum node
   const renameCurriculumNode = useCallback(
     (subjectId, nodeId, title) =>
