@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  FolderTree,
   GraduationCap,
   Pencil,
   Plus,
@@ -14,53 +15,31 @@ import { EmptyState, SectionHeading } from "../components/ui";
 import { formatMinutes } from "../utils/formatters";
 import { studyNow } from "../data/studyData";
 
-const LESSON_NAMES = [
-  "الأول",
-  "الثاني",
-  "الثالث",
-  "الرابع",
-  "الخامس",
-  "السادس",
-  "السابع",
-  "الثامن",
-  "التاسع",
-  "العاشر",
-  "الحادي عشر",
-  "الثاني عشر",
-  "الثالث عشر",
-  "الرابع عشر",
-  "الخامس عشر",
-  "السادس عشر",
-  "السابع عشر",
-  "الثامن عشر",
-  "التاسع عشر",
-  "العشرون",
-];
-
-function lessonTitle(number) {
-  return `الدرس ${LESSON_NAMES[number - 1] || number}`;
-}
-
 function getChildren(node) {
-  return Array.isArray(node?.children) ? node.children : [];
+  return Array.isArray(node?.children)
+    ? node.children
+    : [];
 }
 
 function getLessonCount(nodes) {
   let count = 0;
 
   const walk = (items) => {
+    if (!Array.isArray(items)) return;
+
     items.forEach((item) => {
-      if (item.type === "lesson") {
+      if (item?.type === "lesson") {
         count += 1;
       }
 
-      if (item.children?.length) {
+      if (item?.children?.length) {
         walk(item.children);
       }
     });
   };
 
-  walk(nodes || []);
+  walk(nodes);
+
   return count;
 }
 
@@ -68,19 +47,31 @@ function getTaughtLessonCount(nodes) {
   let count = 0;
 
   const walk = (items) => {
+    if (!Array.isArray(items)) return;
+
     items.forEach((item) => {
-      if (item.type === "lesson" && item.taught) {
+      if (
+        item?.type === "lesson" &&
+        item.taught
+      ) {
         count += 1;
       }
 
-      if (item.children?.length) {
+      if (item?.children?.length) {
         walk(item.children);
       }
     });
   };
 
-  walk(nodes || []);
+  walk(nodes);
+
   return count;
+}
+
+function getDirectLessonCount(node) {
+  return getChildren(node).filter(
+    (child) => child?.type === "lesson",
+  ).length;
 }
 
 function CurriculumNode({
@@ -90,6 +81,7 @@ function CurriculumNode({
   onDelete,
   onTaughtChange,
   onAddLessons,
+  onAddUnit,
 }) {
   const [expanded, setExpanded] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -97,8 +89,10 @@ function CurriculumNode({
   const [lessonCount, setLessonCount] = useState(1);
 
   const children = getChildren(node);
+
   const isLesson = node.type === "lesson";
   const isUnit = node.type === "unit";
+  const isSection = node.type === "section";
 
   const saveRename = () => {
     const nextTitle = title.trim();
@@ -110,12 +104,25 @@ function CurriculumNode({
     setEditing(false);
   };
 
+  const deleteNode = () => {
+    const message = isSection
+      ? `Delete "${node.title}" and everything inside it?`
+      : `Delete "${node.title}"?`;
+
+    if (window.confirm(message)) {
+      onDelete(node.id);
+    }
+  };
+
   return (
     <div
       style={{
         marginLeft: level * 18,
-        borderLeft: level ? "1px solid var(--border)" : "none",
-        paddingLeft: level ? 12 : 0,
+        borderLeft:
+          level > 0
+            ? "1px solid var(--border)"
+            : "none",
+        paddingLeft: level > 0 ? 12 : 0,
       }}
     >
       <div
@@ -137,8 +144,12 @@ function CurriculumNode({
             <button
               type="button"
               className="icon-button"
-              onClick={() => setExpanded((value) => !value)}
-              aria-label={expanded ? "Collapse" : "Expand"}
+              onClick={() =>
+                setExpanded((value) => !value)
+              }
+              aria-label={
+                expanded ? "Collapse" : "Expand"
+              }
               style={{
                 width: 28,
                 height: 28,
@@ -164,12 +175,19 @@ function CurriculumNode({
             </div>
           )}
 
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+            }}
+          >
             {editing ? (
               <input
                 autoFocus
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) =>
+                  setTitle(event.target.value)
+                }
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     saveRename();
@@ -207,11 +225,13 @@ function CurriculumNode({
                 >
                   {isLesson
                     ? node.taught
-                      ? "تم شرحه"
-                      : "لم يتم شرحه بعد"
-                    : `${children.length} ${
-                        node.type === "unit" ? "درس" : "عنصر"
-                      }`}
+                      ? "Taught"
+                      : "Not taught yet"
+                    : isUnit
+                      ? `${getDirectLessonCount(
+                          node,
+                        )} lessons`
+                      : `${children.length} units`}
                 </div>
               </>
             )}
@@ -221,7 +241,7 @@ function CurriculumNode({
             type="button"
             className="icon-button"
             onClick={() => setEditing(true)}
-            aria-label="Rename"
+            aria-label={`Rename ${node.title}`}
             style={{
               width: 30,
               height: 30,
@@ -233,16 +253,8 @@ function CurriculumNode({
           <button
             type="button"
             className="icon-button"
-            onClick={() => {
-              if (
-                window.confirm(
-                  `هل أنت متأكد من حذف "${node.title}"؟`
-                )
-              ) {
-                onDelete(node.id);
-              }
-            }}
-            aria-label="Delete"
+            onClick={deleteNode}
+            aria-label={`Delete ${node.title}`}
             style={{
               width: 30,
               height: 30,
@@ -255,8 +267,17 @@ function CurriculumNode({
         {isLesson && (
           <button
             type="button"
-            className={node.taught ? "button" : "button secondary"}
-            onClick={() => onTaughtChange(node.id, !node.taught)}
+            className={
+              node.taught
+                ? "button"
+                : "button secondary"
+            }
+            onClick={() =>
+              onTaughtChange(
+                node.id,
+                !node.taught,
+              )
+            }
             style={{
               marginTop: 9,
               width: "100%",
@@ -268,11 +289,32 @@ function CurriculumNode({
             {node.taught ? (
               <>
                 <Check size={14} />
-                تم الشرح
+                Taught
               </>
             ) : (
-              "تحديد كدرس تم شرحه"
+              "Mark as taught"
             )}
+          </button>
+        )}
+
+        {isSection && (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => {
+              onAddUnit(node.id);
+              setExpanded(true);
+            }}
+            style={{
+              marginTop: 9,
+              width: "100%",
+              justifyContent: "center",
+              padding: "7px 10px",
+              fontSize: 11,
+            }}
+          >
+            <Plus size={14} />
+            Add unit
           </button>
         )}
 
@@ -294,8 +336,11 @@ function CurriculumNode({
                 setLessonCount(
                   Math.max(
                     1,
-                    Math.min(50, Number(event.target.value) || 1)
-                  )
+                    Math.min(
+                      50,
+                      Number(event.target.value) || 1,
+                    ),
+                  ),
                 )
               }
               style={{
@@ -310,7 +355,10 @@ function CurriculumNode({
               type="button"
               className="button secondary"
               onClick={() => {
-                onAddLessons(node.id, lessonCount);
+                onAddLessons(
+                  node.id,
+                  lessonCount,
+                );
                 setExpanded(true);
               }}
               style={{
@@ -321,7 +369,7 @@ function CurriculumNode({
               }}
             >
               <Plus size={14} />
-              إضافة دروس
+              Add lessons
             </button>
           </div>
         )}
@@ -338,23 +386,26 @@ function CurriculumNode({
               onDelete={onDelete}
               onTaughtChange={onTaughtChange}
               onAddLessons={onAddLessons}
+              onAddUnit={onAddUnit}
             />
           ))}
         </div>
       )}
 
-      {expanded && !isLesson && children.length === 0 && (
-        <div
-          className="muted"
-          style={{
-            marginLeft: 12,
-            marginBottom: 10,
-            fontSize: 11,
-          }}
-        >
-          لا توجد عناصر بعد.
-        </div>
-      )}
+      {expanded &&
+        !isLesson &&
+        children.length === 0 && (
+          <div
+            className="muted"
+            style={{
+              marginLeft: 12,
+              marginBottom: 10,
+              fontSize: 11,
+            }}
+          >
+            Nothing here yet.
+          </div>
+        )}
     </div>
   );
 }
@@ -368,31 +419,106 @@ function CurriculumManager({
   deleteCurriculumNode,
   setCurriculumTaught,
 }) {
-  const [unitTitle, setUnitTitle] = useState("");
-  const [unitLessons, setUnitLessons] = useState(1);
-  const [showAddUnit, setShowAddUnit] = useState(false);
+  const [sectionTitle, setSectionTitle] =
+    useState("");
+
+  const [unitTitle, setUnitTitle] =
+    useState("");
+
+  const [unitLessons, setUnitLessons] =
+    useState(1);
+
+  const [showSectionForm, setShowSectionForm] =
+    useState(false);
+
+  const [showUnitForm, setShowUnitForm] =
+    useState(false);
 
   const nodes = curriculum?.children || [];
 
-  const units = nodes.filter((node) => node.type === "unit");
+  const sections = nodes.filter(
+    (node) => node.type === "section",
+  );
+
+  const rootUnits = nodes.filter(
+    (node) => node.type === "unit",
+  );
+
   const lessons = getLessonCount(nodes);
-  const taughtLessons = getTaughtLessonCount(nodes);
+  const taughtLessons =
+    getTaughtLessonCount(nodes);
 
-  const handleAddUnit = () => {
-    const title = unitTitle.trim() || `الوحدة ${units.length + 1}`;
+  const handleAddSection = () => {
+    const title =
+      sectionTitle.trim() ||
+      `Section ${sections.length + 1}`;
 
-    const unitId = addCurriculumNode(subject.id, null, {
-      type: "unit",
+    addCurriculumNode(subject.id, null, {
+      type: "section",
       title,
     });
 
-    if (unitLessons > 0) {
-      addCurriculumLessons(subject.id, unitId, unitLessons);
+    setSectionTitle("");
+    setShowSectionForm(false);
+  };
+
+  const handleAddRootUnit = () => {
+    const title =
+      unitTitle.trim() ||
+      `Unit ${rootUnits.length + 1}`;
+
+    const unitId = addCurriculumNode(
+      subject.id,
+      null,
+      {
+        type: "unit",
+        title,
+      },
+    );
+
+    if (unitId && unitLessons > 0) {
+      addCurriculumLessons(
+        subject.id,
+        unitId,
+        unitLessons,
+      );
     }
 
     setUnitTitle("");
     setUnitLessons(1);
-    setShowAddUnit(false);
+    setShowUnitForm(false);
+  };
+
+  const handleAddUnitToSection = (
+    sectionId,
+  ) => {
+    const existingSection = nodes.find(
+      (node) => node.id === sectionId,
+    );
+
+    const currentUnits =
+      existingSection?.children?.filter(
+        (child) => child.type === "unit",
+      ).length || 0;
+
+    const title = `Unit ${currentUnits + 1}`;
+
+    const unitId = addCurriculumNode(
+      subject.id,
+      sectionId,
+      {
+        type: "unit",
+        title,
+      },
+    );
+
+    if (unitId) {
+      addCurriculumLessons(
+        subject.id,
+        unitId,
+        1,
+      );
+    }
   };
 
   return (
@@ -408,26 +534,58 @@ function CurriculumManager({
           >
             <GraduationCap size={18} />
 
-            <h2 className="card-title">Curriculum</h2>
+            <h2 className="card-title">
+              Curriculum
+            </h2>
           </div>
 
           <div className="card-caption">
-            أضف الوحدات والدروس وحدد ما تم شرحه بالفعل.
+            Build the curriculum structure and mark lessons as taught.
           </div>
         </div>
 
-        <button
-          type="button"
-          className="button"
-          onClick={() => setShowAddUnit((value) => !value)}
+        <div
           style={{
-            padding: "7px 10px",
-            fontSize: 11,
+            display: "flex",
+            gap: 7,
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
           }}
         >
-          <Plus size={14} />
-          Add unit
-        </button>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() =>
+              setShowSectionForm(
+                (value) => !value,
+              )
+            }
+            style={{
+              padding: "7px 10px",
+              fontSize: 11,
+            }}
+          >
+            <FolderTree size={14} />
+            Add section
+          </button>
+
+          <button
+            type="button"
+            className="button"
+            onClick={() =>
+              setShowUnitForm(
+                (value) => !value,
+              )
+            }
+            style={{
+              padding: "7px 10px",
+              fontSize: 11,
+            }}
+          >
+            <Plus size={14} />
+            Add unit
+          </button>
+        </div>
       </div>
 
       <div
@@ -441,36 +599,106 @@ function CurriculumManager({
       >
         <div
           className="metric-card"
-          style={{
-            padding: 10,
-          }}
+          style={{ padding: 10 }}
         >
-          <strong>{units.length}</strong>
-          <span>وحدات</span>
+          <strong>{sections.length}</strong>
+          <span>Sections</span>
         </div>
 
         <div
           className="metric-card"
-          style={{
-            padding: 10,
-          }}
+          style={{ padding: 10 }}
+        >
+          <strong>
+            {sections.reduce(
+              (sum, section) =>
+                sum +
+                getChildren(section).filter(
+                  (child) =>
+                    child.type === "unit",
+                ).length,
+              0,
+            ) + rootUnits.length}
+          </strong>
+          <span>Units</span>
+        </div>
+
+        <div
+          className="metric-card"
+          style={{ padding: 10 }}
         >
           <strong>{lessons}</strong>
-          <span>دروس</span>
+          <span>Lessons</span>
         </div>
 
         <div
           className="metric-card"
-          style={{
-            padding: 10,
-          }}
+          style={{ padding: 10 }}
         >
           <strong>{taughtLessons}</strong>
-          <span>تم شرحها</span>
+          <span>Taught</span>
         </div>
       </div>
 
-      {showAddUnit && (
+      {showSectionForm && (
+        <div
+          className="card"
+          style={{
+            padding: 12,
+            marginBottom: 10,
+          }}
+        >
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "minmax(0, 1fr) auto",
+              gap: 8,
+              alignItems: "end",
+            }}
+          >
+            <label
+              style={{
+                display: "grid",
+                gap: 5,
+                fontSize: 10,
+              }}
+            >
+              Section name
+
+              <input
+                value={sectionTitle}
+                onChange={(event) =>
+                  setSectionTitle(
+                    event.target.value,
+                  )
+                }
+                placeholder="Texts"
+                style={{
+                  width: "100%",
+                  padding: "8px 9px",
+                  borderRadius: 8,
+                }}
+              />
+            </label>
+
+            <button
+              type="button"
+              className="button"
+              onClick={handleAddSection}
+              style={{
+                padding: "8px 10px",
+                fontSize: 11,
+              }}
+            >
+              <Plus size={14} />
+              Create section
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showUnitForm && (
         <div
           className="card"
           style={{
@@ -494,13 +722,18 @@ function CurriculumManager({
                 fontSize: 10,
               }}
             >
-              اسم الوحدة
+              Unit name
+
               <input
                 value={unitTitle}
                 onChange={(event) =>
-                  setUnitTitle(event.target.value)
+                  setUnitTitle(
+                    event.target.value,
+                  )
                 }
-                placeholder={`الوحدة ${units.length + 1}`}
+                placeholder={`Unit ${
+                  rootUnits.length + 1
+                }`}
                 style={{
                   width: "100%",
                   padding: "8px 9px",
@@ -516,7 +749,8 @@ function CurriculumManager({
                 fontSize: 10,
               }}
             >
-              عدد الدروس
+              Lessons
+
               <input
                 type="number"
                 min="1"
@@ -528,9 +762,11 @@ function CurriculumManager({
                       1,
                       Math.min(
                         50,
-                        Number(event.target.value) || 1
-                      )
-                    )
+                        Number(
+                          event.target.value,
+                        ) || 1,
+                      ),
+                    ),
                   )
                 }
                 style={{
@@ -544,14 +780,14 @@ function CurriculumManager({
             <button
               type="button"
               className="button"
-              onClick={handleAddUnit}
+              onClick={handleAddRootUnit}
               style={{
                 padding: "8px 10px",
                 fontSize: 11,
               }}
             >
               <Plus size={14} />
-              إنشاء
+              Create unit
             </button>
           </div>
         </div>
@@ -565,7 +801,7 @@ function CurriculumManager({
         >
           <EmptyState
             title="No curriculum yet"
-            copy="ابدأ بإضافة وحدة، وبعدها StudyOS هيقدر يتابع الدروس التي تم شرحها وما يحتاج للمذاكرة والمراجعة."
+            copy="Create a section or a unit to start building this subject."
           />
         </div>
       ) : (
@@ -575,24 +811,40 @@ function CurriculumManager({
               key={node.id}
               node={node}
               onRename={(nodeId, title) =>
-                renameCurriculumNode(subject.id, nodeId, title)
+                renameCurriculumNode(
+                  subject.id,
+                  nodeId,
+                  title,
+                )
               }
               onDelete={(nodeId) =>
-                deleteCurriculumNode(subject.id, nodeId)
+                deleteCurriculumNode(
+                  subject.id,
+                  nodeId,
+                )
               }
-              onTaughtChange={(nodeId, taught) =>
+              onTaughtChange={(
+                nodeId,
+                taught,
+              ) =>
                 setCurriculumTaught(
                   subject.id,
                   nodeId,
-                  taught
+                  taught,
                 )
               }
-              onAddLessons={(nodeId, count) =>
+              onAddLessons={(
+                nodeId,
+                count,
+              ) =>
                 addCurriculumLessons(
                   subject.id,
                   nodeId,
-                  count
+                  count,
                 )
+              }
+              onAddUnit={
+                handleAddUnitToSection
               }
             />
           ))}
@@ -611,30 +863,45 @@ export default function SubjectsView({
   deleteCurriculumNode,
   setCurriculumTaught,
 }) {
-  const [selectedSubjectId, setSelectedSubjectId] = useState(null);
+  const [selectedSubjectId, setSelectedSubjectId] =
+    useState(null);
 
   const recent = studyNow();
-  recent.setDate(recent.getDate() - 30);
-
-  const totalSessions = data.sessions.filter(
-    (session) => new Date(session.completedAt) >= recent,
+  recent.setDate(
+    recent.getDate() - 30,
   );
+
+  const totalSessions =
+    data.sessions.filter(
+      (session) =>
+        new Date(session.completedAt) >=
+        recent,
+    );
 
   const selectedSubject = useMemo(
     () =>
       data.subjects.find(
-        (subject) => subject.id === selectedSubjectId
+        (subject) =>
+          subject.id ===
+          selectedSubjectId,
       ) || null,
-    [data.subjects, selectedSubjectId],
+    [
+      data.subjects,
+      selectedSubjectId,
+    ],
   );
 
   const selectedCurriculum = useMemo(
     () =>
       data.curriculum?.find(
         (curriculum) =>
-          curriculum.subjectId === selectedSubjectId
+          curriculum.subjectId ===
+          selectedSubjectId,
       ) || null,
-    [data.curriculum, selectedSubjectId],
+    [
+      data.curriculum,
+      selectedSubjectId,
+    ],
   );
 
   return (
@@ -653,51 +920,74 @@ export default function SubjectsView({
         }}
       >
         {data.subjects.map((subject) => {
-          const sessions = totalSessions.filter(
-            (session) => session.subjectId === subject.id,
-          );
+          const sessions =
+            totalSessions.filter(
+              (session) =>
+                session.subjectId ===
+                subject.id,
+            );
 
-          const minutes = sessions.reduce(
-            (sum, session) => sum + session.durationMinutes,
-            0,
-          );
+          const minutes =
+            sessions.reduce(
+              (sum, session) =>
+                sum +
+                session.durationMinutes,
+              0,
+            );
 
-          const tasks = data.tasks.filter(
-            (task) => task.subjectId === subject.id,
-          );
+          const tasks =
+            data.tasks.filter(
+              (task) =>
+                task.subjectId ===
+                subject.id,
+            );
 
-          const openTasks = tasks.filter(
-            (task) => !task.completed,
-          ).length;
+          const openTasks =
+            tasks.filter(
+              (task) =>
+                !task.completed,
+            ).length;
 
-          const completion = tasks.length
-            ? Math.round(
-                ((tasks.length - openTasks) / tasks.length) *
-                  100,
-              )
-            : 0;
+          const completion =
+            tasks.length
+              ? Math.round(
+                  ((tasks.length -
+                    openTasks) /
+                    tasks.length) *
+                    100,
+                )
+              : 0;
 
-          const curriculum = data.curriculum?.find(
-            (item) => item.subjectId === subject.id,
-          );
+          const curriculum =
+            data.curriculum?.find(
+              (item) =>
+                item.subjectId ===
+                subject.id,
+            );
 
-          const curriculumLessons = getLessonCount(
-            curriculum?.children || [],
-          );
+          const curriculumLessons =
+            getLessonCount(
+              curriculum?.children ||
+                [],
+            );
 
-          const taughtLessons = getTaughtLessonCount(
-            curriculum?.children || [],
-          );
+          const taughtLessons =
+            getTaughtLessonCount(
+              curriculum?.children ||
+                [],
+            );
 
           const isSelected =
-            selectedSubjectId === subject.id;
+            selectedSubjectId ===
+            subject.id;
 
           return (
             <article
               key={subject.id}
               className="card subject-card"
               style={{
-                "--subject-color": subject.color,
+                "--subject-color":
+                  subject.color,
                 border: isSelected
                   ? `1px solid ${subject.color}`
                   : undefined,
@@ -705,7 +995,9 @@ export default function SubjectsView({
             >
               <div
                 className="card-head"
-                style={{ marginBottom: 3 }}
+                style={{
+                  marginBottom: 3,
+                }}
               >
                 <div>
                   <div className="subject-name">
@@ -719,25 +1011,33 @@ export default function SubjectsView({
 
                 <BookOpen
                   size={16}
-                  color={subject.color}
+                  color={
+                    subject.color
+                  }
                 />
               </div>
 
               <div className="subject-stats">
                 <div>
                   <strong>
-                    {formatMinutes(minutes)}
+                    {formatMinutes(
+                      minutes,
+                    )}
                   </strong>
                   study time
                 </div>
 
                 <div>
-                  <strong>{sessions.length}</strong>
+                  <strong>
+                    {sessions.length}
+                  </strong>
                   sessions
                 </div>
 
                 <div>
-                  <strong>{openTasks}</strong>
+                  <strong>
+                    {openTasks}
+                  </strong>
                   open tasks
                 </div>
               </div>
@@ -749,7 +1049,8 @@ export default function SubjectsView({
                 <span
                   style={{
                     width: `${completion}%`,
-                    background: subject.color,
+                    background:
+                      subject.color,
                   }}
                 />
               </div>
@@ -777,9 +1078,11 @@ export default function SubjectsView({
                   }}
                 >
                   <strong>
-                    {curriculumLessons}
+                    {
+                      curriculumLessons
+                    }
                   </strong>
-                  <span>دروس</span>
+                  <span>Lessons</span>
                 </div>
 
                 <div
@@ -789,8 +1092,10 @@ export default function SubjectsView({
                     textAlign: "center",
                   }}
                 >
-                  <strong>{taughtLessons}</strong>
-                  <span>تم شرحها</span>
+                  <strong>
+                    {taughtLessons}
+                  </strong>
+                  <span>Taught</span>
                 </div>
               </div>
 
@@ -803,7 +1108,9 @@ export default function SubjectsView({
                 }}
                 onClick={() =>
                   setSelectedSubjectId(
-                    isSelected ? null : subject.id
+                    isSelected
+                      ? null
+                      : subject.id,
                   )
                 }
               >
@@ -821,9 +1128,14 @@ export default function SubjectsView({
                   padding: 0,
                 }}
                 onClick={() =>
-                  openModal("task", null, {
-                    subjectId: subject.id,
-                  })
+                  openModal(
+                    "task",
+                    null,
+                    {
+                      subjectId:
+                        subject.id,
+                    },
+                  )
                 }
               >
                 Add a {subject.name} task{" "}
@@ -846,12 +1158,24 @@ export default function SubjectsView({
       {selectedSubject && (
         <CurriculumManager
           subject={selectedSubject}
-          curriculum={selectedCurriculum}
-          addCurriculumNode={addCurriculumNode}
-          addCurriculumLessons={addCurriculumLessons}
-          renameCurriculumNode={renameCurriculumNode}
-          deleteCurriculumNode={deleteCurriculumNode}
-          setCurriculumTaught={setCurriculumTaught}
+          curriculum={
+            selectedCurriculum
+          }
+          addCurriculumNode={
+            addCurriculumNode
+          }
+          addCurriculumLessons={
+            addCurriculumLessons
+          }
+          renameCurriculumNode={
+            renameCurriculumNode
+          }
+          deleteCurriculumNode={
+            deleteCurriculumNode
+          }
+          setCurriculumTaught={
+            setCurriculumTaught
+          }
         />
       )}
 
@@ -869,12 +1193,15 @@ export default function SubjectsView({
 
           <span
             className="muted"
-            style={{ fontSize: 10 }}
+            style={{
+              fontSize: 10,
+            }}
           >
             {formatMinutes(
               totalSessions.reduce(
                 (sum, session) =>
-                  sum + session.durationMinutes,
+                  sum +
+                  session.durationMinutes,
                 0,
               ),
             )}{" "}
@@ -883,74 +1210,104 @@ export default function SubjectsView({
         </div>
 
         {data.subjects.length ? (
-          data.subjects.map((subject) => {
-            const amount = totalSessions
-              .filter(
-                (session) =>
-                  session.subjectId === subject.id,
-              )
-              .reduce(
-                (sum, session) =>
-                  sum + session.durationMinutes,
-                0,
-              );
+          data.subjects.map(
+            (subject) => {
+              const amount =
+                totalSessions
+                  .filter(
+                    (session) =>
+                      session.subjectId ===
+                      subject.id,
+                  )
+                  .reduce(
+                    (
+                      sum,
+                      session,
+                    ) =>
+                      sum +
+                      session.durationMinutes,
+                    0,
+                  );
 
-            const total = Math.max(
-              1,
-              totalSessions.reduce(
-                (sum, session) =>
-                  sum + session.durationMinutes,
-                0,
-              ),
-            );
+              const total =
+                Math.max(
+                  1,
+                  totalSessions.reduce(
+                    (
+                      sum,
+                      session,
+                    ) =>
+                      sum +
+                      session.durationMinutes,
+                    0,
+                  ),
+                );
 
-            return (
-              <div
-                key={subject.id}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns:
-                    "90px 1fr 55px",
-                  alignItems: "center",
-                  gap: 12,
-                  padding: "10px 0",
-                }}
-              >
-                <span
-                  className="subject-pill"
-                  style={{
-                    "--subject-color":
-                      subject.color,
-                  }}
-                >
-                  <i className="subject-dot" />
-                  {subject.name}
-                </span>
-
+              return (
                 <div
-                  className="progress-line"
-                  style={{ margin: 0 }}
+                  key={
+                    subject.id
+                  }
+                  style={{
+                    display:
+                      "grid",
+                    gridTemplateColumns:
+                      "90px 1fr 55px",
+                    alignItems:
+                      "center",
+                    gap: 12,
+                    padding:
+                      "10px 0",
+                  }}
                 >
                   <span
+                    className="subject-pill"
                     style={{
-                      width: `${(amount / total) * 100}%`,
-                      background: subject.color,
+                      "--subject-color":
+                        subject.color,
                     }}
-                  />
-                </div>
+                  >
+                    <i className="subject-dot" />
+                    {
+                      subject.name
+                    }
+                  </span>
 
-                <span
-                  className="muted"
-                  style={{
-                    textAlign: "right",
-                    fontSize: 10,
-                  }}
-                >
-                  {formatMinutes(amount)}
-                </span>
-              </div>
-            );
-          })
+                  <div
+                    className="progress-line"
+                    style={{
+                      margin: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: `${
+                          (amount /
+                            total) *
+                          100
+                        }%`,
+                        background:
+                          subject.color,
+                      }}
+                    />
+                  </div>
+
+                  <span
+                    className="muted"
+                    style={{
+                      textAlign:
+                        "right",
+                      fontSize: 10,
+                    }}
+                  >
+                    {formatMinutes(
+                      amount,
+                    )}
+                  </span>
+                </div>
+              );
+            },
+          )
         ) : (
           <EmptyState
             title="Your study breakdown will appear here"
