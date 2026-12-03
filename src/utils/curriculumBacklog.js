@@ -1,11 +1,11 @@
-import { safeDate, studyNow, todayKey } from '../data/studyData'
+import { safeDate, studyNow } from "../data/studyData";
 
-const ACTIONS = {
-  STUDY: 'study',
-  PRACTICE: 'practice',
-  REVIEW: 'review',
-  MASTER: 'master',
-}
+export const ACTIONS = {
+  STUDY: "study",
+  PRACTICE: "practice",
+  REVIEW: "review",
+  MASTER: "master",
+};
 
 const ACTION_LABELS = {
   study: "Study",
@@ -16,18 +16,19 @@ const ACTION_LABELS = {
 
 export const getActionLabel = (action) =>
   ACTION_LABELS[action] || action;
+
 const flattenCurriculumNodes = (
   nodes,
   path = [],
-  result = []
+  result = [],
 ) => {
   if (!Array.isArray(nodes)) {
-    return result
+    return result;
   }
 
   for (const node of nodes) {
-    if (!node || typeof node !== 'object') {
-      continue
+    if (!node || typeof node !== "object") {
+      continue;
     }
 
     const currentPath = [
@@ -37,179 +38,179 @@ const flattenCurriculumNodes = (
         type: node.type,
         title: node.title,
       },
-    ]
+    ];
 
-    if (node.type === 'lesson') {
+    if (node.type === "lesson") {
       result.push({
         ...node,
         path: currentPath,
-      })
+      });
 
-      continue
+      continue;
     }
 
     flattenCurriculumNodes(
       node.children,
       currentPath,
-      result
-    )
+      result,
+    );
   }
 
-  return result
-}
+  return result;
+};
 
 export const getCurriculumLessons = (curriculum) => {
-  if (!curriculum || typeof curriculum !== 'object') {
-    return []
+  if (!curriculum || typeof curriculum !== "object") {
+    return [];
   }
 
   return flattenCurriculumNodes(
-    curriculum.children || []
-  )
-}
+    curriculum.children || [],
+  );
+};
 
 export const getMissingActions = (lesson) => {
-  if (!lesson || lesson.type !== 'lesson') {
-    return []
+  if (!lesson || lesson.type !== "lesson") {
+    return [];
   }
 
-  const missing = []
+  const missing = [];
 
   if (!lesson.studied) {
-    missing.push(ACTIONS.STUDY)
+    missing.push(ACTIONS.STUDY);
   }
 
   if (!lesson.practiced) {
-    missing.push(ACTIONS.PRACTICE)
+    missing.push(ACTIONS.PRACTICE);
   }
 
   if (!lesson.reviewed) {
-    missing.push(ACTIONS.REVIEW)
+    missing.push(ACTIONS.REVIEW);
   }
 
   if (!lesson.mastered) {
-    missing.push(ACTIONS.MASTER)
+    missing.push(ACTIONS.MASTER);
   }
 
-  return missing
-}
+  return missing;
+};
 
 const getLessonState = (lesson) => {
   if (!lesson.taught) {
-    return 'not-taught'
+    return "not-taught";
   }
 
-  const missing = getMissingActions(lesson)
+  const missing = getMissingActions(lesson);
 
   if (missing.length === 0) {
-    return 'complete'
+    return "complete";
   }
 
   if (!lesson.studied) {
-    return 'severe'
+    return "severe";
   }
 
   if (!lesson.practiced || !lesson.reviewed) {
-    return 'medium'
+    return "medium";
   }
 
-  return 'review'
-}
+  return "review";
+};
 
 const getStateLabel = (state) => {
   switch (state) {
-    case 'severe':
-      return 'يحتاج بداية'
+    case "severe":
+      return "Not started";
 
-    case 'medium':
-      return 'يحتاج متابعة'
+    case "medium":
+      return "Needs practice";
 
-    case 'review':
-      return 'يحتاج مراجعة'
+    case "review":
+      return "Needs review";
 
-    case 'complete':
-      return 'مكتمل'
+    case "complete":
+      return "Complete";
 
-    case 'not-taught':
+    case "not-taught":
     default:
-      return 'لم يُشرح بعد'
+      return "Not taught";
   }
-}
+};
 
 const getLastHistoryDate = (lesson) => {
   if (!Array.isArray(lesson.history)) {
-    return null
+    return null;
   }
 
-  let latest = null
+  let latest = null;
 
   for (const item of lesson.history) {
-    const date = safeDate(item?.date)
+    const date = safeDate(item?.date);
 
     if (!date) {
-      continue
+      continue;
     }
 
     if (!latest || date > latest) {
-      latest = date
+      latest = date;
     }
   }
 
-  return latest
-}
+  return latest;
+};
 
 const getAgeScore = (lesson) => {
-  const lastHistoryDate = getLastHistoryDate(lesson)
+  const lastHistoryDate = getLastHistoryDate(lesson);
 
   if (!lastHistoryDate) {
-    return 40
+    return 40;
   }
 
-  const now = studyNow()
+  const now = studyNow();
 
   const difference =
-    now.getTime() - lastHistoryDate.getTime()
+    now.getTime() - lastHistoryDate.getTime();
 
   const days = Math.max(
     0,
-    Math.floor(difference / 86400000)
-  )
+    Math.floor(difference / 86400000),
+  );
 
-  if (days >= 14) return 40
-  if (days >= 8) return 30
-  if (days >= 4) return 20
-  if (days >= 1) return 10
+  if (days >= 14) return 40;
+  if (days >= 8) return 30;
+  if (days >= 4) return 20;
+  if (days >= 1) return 10;
 
-  return 5
-}
+  return 5;
+};
 
 const getMissingScore = (lesson) => {
   if (!lesson.taught) {
-    return 0
+    return 0;
   }
 
   if (!lesson.studied) {
-    return 40
+    return 40;
   }
 
   if (!lesson.practiced) {
-    return 25
+    return 25;
   }
 
   if (!lesson.reviewed) {
-    return 15
+    return 15;
   }
 
   if (!lesson.mastered) {
-    return 8
+    return 8;
   }
 
-  return 0
-}
+  return 0;
+};
 
 const getProgress = (lesson) => {
   if (!lesson.taught) {
-    return 0
+    return 0;
   }
 
   const completedSteps = [
@@ -217,26 +218,27 @@ const getProgress = (lesson) => {
     lesson.practiced,
     lesson.reviewed,
     lesson.mastered,
-  ].filter(Boolean).length
+  ].filter(Boolean).length;
 
   return Math.round(
-    (completedSteps / 4) * 100
-  )
-}
+    (completedSteps / 4) * 100,
+  );
+};
 
 const getNextAction = (lesson) => {
-  const missing = getMissingActions(lesson)
+  const missing = getMissingActions(lesson);
 
-  return missing[0] || null
-}
+  return missing[0] || null;
+};
 
 const buildLessonItem = ({
   lesson,
   subjectId,
   curriculumId,
 }) => {
-  const missingActions = getMissingActions(lesson)
-  const state = getLessonState(lesson)
+  const missingActions = getMissingActions(lesson);
+  const state = getLessonState(lesson);
+  const nextAction = getNextAction(lesson);
 
   return {
     id: lesson.id,
@@ -259,13 +261,15 @@ const buildLessonItem = ({
     progress: getProgress(lesson),
 
     missingActions,
+
     missingActionLabels: missingActions.map(
-      (action) => ACTION_LABELS[action]
+      (action) => ACTION_LABELS[action],
     ),
 
-    nextAction: getNextAction(lesson),
+    nextAction,
+
     nextActionLabel:
-      ACTION_LABELS[getNextAction(lesson)] || null,
+      ACTION_LABELS[nextAction] || null,
 
     lastHistoryDate:
       getLastHistoryDate(lesson)?.toISOString() || null,
@@ -275,111 +279,106 @@ const buildLessonItem = ({
     score:
       getAgeScore(lesson) +
       getMissingScore(lesson),
-  }
-}
+  };
+};
 
 export const buildStudyBacklog = (
-  curriculum = []
+  curriculum = [],
 ) => {
-  const backlog = []
+  const backlog = [];
 
   if (!Array.isArray(curriculum)) {
-    return backlog
+    return backlog;
   }
 
   for (const subjectCurriculum of curriculum) {
     if (
       !subjectCurriculum ||
-      typeof subjectCurriculum !== 'object'
+      typeof subjectCurriculum !== "object"
     ) {
-      continue
+      continue;
     }
 
     const lessons = getCurriculumLessons(
-      subjectCurriculum
-    )
+      subjectCurriculum,
+    );
 
     for (const lesson of lessons) {
       if (!lesson.taught) {
-        continue
+        continue;
       }
 
       const item = buildLessonItem({
         lesson,
         subjectId: subjectCurriculum.subjectId,
         curriculumId: subjectCurriculum.id,
-      })
+      });
 
-      if (item.state !== 'complete') {
-        backlog.push(item)
+      if (item.state !== "complete") {
+        backlog.push(item);
       }
     }
   }
 
   return backlog.sort(
-    (a, b) => b.score - a.score
-  )
-}
+    (a, b) => b.score - a.score,
+  );
+};
 
 export const getBacklogSummary = (
-  curriculum = []
+  curriculum = [],
 ) => {
-  const backlog = buildStudyBacklog(curriculum)
+  const backlog = buildStudyBacklog(curriculum);
 
   return {
     total: backlog.length,
 
     severe: backlog.filter(
-      (item) => item.state === 'severe'
+      (item) => item.state === "severe",
     ).length,
 
     medium: backlog.filter(
-      (item) => item.state === 'medium'
+      (item) => item.state === "medium",
     ).length,
 
     review: backlog.filter(
-      (item) => item.state === 'review'
+      (item) => item.state === "review",
     ).length,
 
     studyNeeded: backlog.filter(
       (item) =>
         item.missingActions.includes(
-          ACTIONS.STUDY
-        )
+          ACTIONS.STUDY,
+        ),
     ).length,
 
     practiceNeeded: backlog.filter(
       (item) =>
         item.missingActions.includes(
-          ACTIONS.PRACTICE
-        )
+          ACTIONS.PRACTICE,
+        ),
     ).length,
 
     reviewNeeded: backlog.filter(
       (item) =>
         item.missingActions.includes(
-          ACTIONS.REVIEW
-        )
+          ACTIONS.REVIEW,
+        ),
     ).length,
 
     masteryNeeded: backlog.filter(
       (item) =>
         item.missingActions.includes(
-          ACTIONS.MASTER
-        )
+          ACTIONS.MASTER,
+        ),
     ).length,
-  }
-}
+  };
+};
 
 export const getBestBacklogItem = (
-  curriculum = []
+  curriculum = [],
 ) => {
-  const backlog = buildStudyBacklog(curriculum)
+  const backlog = buildStudyBacklog(curriculum);
 
-  return backlog[0] || null
-}
-
-export const getActionLabel = (action) =>
-  ACTION_LABELS[action] || action
-
-export { ACTIONS }
+  return backlog[0] || null;
+};
