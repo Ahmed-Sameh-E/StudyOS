@@ -297,58 +297,63 @@ export function useStudyOS() {
   }, [])
 
   // Add curriculum node
-  const addCurriculumNode = useCallback(
-    (
-      subjectId,
-      parentId,
-      {
+    const addCurriculumNode = useCallback(
+  (
+    subjectId,
+    parentId,
+    {
+      type,
+      title,
+      taught = false,
+    }
+  ) => {
+    const nodeId = makeId()
+
+    updateCurriculumTree(subjectId, (nodes) => {
+      const node = {
+        id: nodeId,
         type,
-        title,
-        taught = false,
+        title: title || "New item",
       }
-    ) =>
-      updateCurriculumTree(subjectId, (nodes) => {
-        const node = {
-          id: makeId(),
-          type,
-          title: title || 'New item',
-        }
 
-        if (type === 'lesson') {
-          Object.assign(node, {
-            taught,
-            studied: false,
-            practiced: false,
-            reviewed: false,
-            mastered: false,
-            history: [],
-          })
-        } else {
-          node.children = []
-        }
+      if (type === "lesson") {
+        Object.assign(node, {
+          taught,
+          studied: false,
+          practiced: false,
+          reviewed: false,
+          mastered: false,
+          history: [],
+        })
+      } else {
+        node.children = []
+      }
 
-        if (!parentId) {
-          return [...nodes, node]
-        }
+      if (!parentId) {
+        return [...nodes, node]
+      }
 
-        const result = updateNodes(
-          nodes,
-          parentId,
-          (parent) => ({
-            ...parent,
-            children: [
-              ...(Array.isArray(parent.children)
-                ? parent.children
-                : []),
-              node,
-            ],
-          })
-        )
+      const result = updateNodes(
+        nodes,
+        parentId,
+        (parent) => ({
+          ...parent,
+          children: [
+            ...(Array.isArray(parent.children)
+              ? parent.children
+              : []),
+            node,
+          ],
+        })
+      )
 
-        return result.changed ? result.nodes : nodes
-      }),
-    [updateCurriculumTree, updateNodes]
-  )
+      return result.changed ? result.nodes : nodes
+    })
+
+    return nodeId
+  },
+  [updateCurriculumTree, updateNodes]
+)
 
   // Add multiple generated lessons
   const addCurriculumLessons = useCallback(
