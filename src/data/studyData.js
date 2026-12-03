@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'studyos.workspace.v1'
-export const VERSION = 1
+export const VERSION = 2
 export const SUBJECT_COLORS = [
   '#6a9c87',
   '#d39c54',
@@ -79,6 +79,44 @@ export const safeDate = (value) => {
 
 export const makeId = uid
 
+export const CURRICULUM_NODE_TYPES = [
+  'section',
+  'unit',
+  'lesson',
+]
+
+export const createCurriculumLesson = ({
+  title = 'New lesson',
+  taught = false,
+} = {}) => ({
+  id: makeId(),
+  type: 'lesson',
+  title,
+  taught,
+  studied: false,
+  practiced: false,
+  reviewed: false,
+  mastered: false,
+  history: [],
+})
+
+export const createCurriculumContainer = ({
+  type,
+  title = 'New section',
+  children = [],
+} = {}) => ({
+  id: makeId(),
+  type,
+  title,
+  children,
+})
+
+export const createSubjectCurriculum = (subjectId) => ({
+  id: makeId(),
+  subjectId,
+  children: [],
+})
+
 const DEFAULT_SUBJECTS = [
   { id: 'sub-arabic', name: 'Arabic', color: '#6a9c87' },
   { id: 'sub-english', name: 'English', color: '#d39c54' },
@@ -95,6 +133,9 @@ export function createEmptyData() {
   return {
     version: VERSION,
     subjects,
+    curriculum: subjects.map((subject) =>
+    createSubjectCurriculum(subject.id)
+  ),
     tasks: [],
     sessions: [],
     events: [],
@@ -121,6 +162,10 @@ export function createEmptyData() {
 
 export function createSeedData() {
   const subjects = createDefaultSubjects()
+  
+  const curriculum = subjects.map((subject) =>
+  createSubjectCurriculum(subject.id)
+)
 
   const subjectId = (name) =>
     subjects.find((subject) => subject.name === name)?.id
@@ -177,6 +222,7 @@ export function createSeedData() {
   return {
     version: VERSION,
     subjects,
+    curriculum,
 
     tasks: [
       {
@@ -380,6 +426,71 @@ const validateSubtasks = (subtasks) => {
   }
 }
 
+const validateCurriculumNode = (node, ids) => {
+  if (!isObj(node)) {
+    throw new Error('A curriculum node is invalid.')
+  }
+
+  if (
+    !isString(node.id) ||
+    !node.id.trim() ||
+    !CURRICULUM_NODE_TYPES.includes(node.type) ||
+    !isString(node.title) ||
+    !node.title.trim()
+  ) {
+    throw new Error('A curriculum node is invalid.')
+  }
+
+  if (ids.has(node.id)) {
+    throw new Error('Backup IDs must be unique.')
+  }
+
+  ids.add(node.id)
+
+  if (node.type === 'lesson') {
+    if (
+      typeof node.taught !== 'boolean' ||
+      typeof node.studied !== 'boolean' ||
+      typeof node.practiced !== 'boolean' ||
+      typeof node.reviewed !== 'boolean' ||
+      typeof node.mastered !== 'boolean' ||
+      !Array.isArray(node.history)
+    ) {
+      throw new Error('A curriculum lesson is invalid.')
+    }
+
+    for (const historyItem of node.history) {
+      if (
+        !isObj(historyItem) ||
+        !isString(historyItem.id) ||
+        !historyItem.id.trim() ||
+        !isString(historyItem.action) ||
+        !safeDate(historyItem.date) ||
+        !Number.isFinite(historyItem.durationMinutes) ||
+        historyItem.durationMinutes < 0
+      ) {
+        throw new Error('A curriculum lesson history item is invalid.')
+      }
+
+      if (ids.has(historyItem.id)) {
+        throw new Error('Backup IDs must be unique.')
+      }
+
+      ids.add(historyItem.id)
+    }
+
+    return
+  }
+
+  if (!Array.isArray(node.children)) {
+    throw new Error('A curriculum container is invalid.')
+  }
+
+  for (const child of node.children) {
+    validateCurriculumNode(child, ids)
+  }
+}
+
 export function validateData(data) {
   if (!isObj(data) || data.version !== VERSION) {
     throw new Error('This file is not a supported StudyOS backup.')
@@ -388,6 +499,7 @@ export function validateData(data) {
   const arrays = [
     'tasks',
     'subjects',
+    'curriculum',
     'sessions',
     'events',
     'goals',
@@ -443,6 +555,30 @@ export function validateData(data) {
       !isString(subject.color)
     ) {
       throw new Error('A subject in the backup is invalid.')
+    }
+  }
+    const subjectIds = new Set(
+    data.subjects.map((subject) => subject.id)
+  )
+
+  for (const curriculum of data.curriculum) {
+    rememberId(curriculum)
+
+    if (
+      !isString(curriculum.subjectId) ||
+      !subjectIds.has(curriculum.subjectId) ||
+      !Array.isArray(curriculum.children)
+    ) {
+      throw new Error(
+        'A subject curriculum in the backup is invalid.'
+      )
+    }
+
+    for (const child of curriculum.children) {
+      validateCurriculumNode(
+        child,
+        ids
+      )
     }
   }
 
@@ -568,10 +704,16 @@ export function validateData(data) {
   return data
 }
 
-function migrateStoredCalendar(data) {
+export function migrateStoredData(data) {
   const needsDateMigration =
-    data.settings.dateCorrectionVersion !==
+    data.settings?.dateCorrectionVersion !==
     DATE_CORRECTION_VERSION
+
+  const needsCurriculumMigration =
+    !Array.isArray(data.curriculum)
+
+  const needsVersionMigration =
+    data.version !== VERSION
 
   const needsTaskTypeMigration = data.tasks.some(
     (task) => !['core', 'routine'].includes(task.type)
@@ -579,12 +721,23 @@ function migrateStoredCalendar(data) {
 
   const needsSubtasksMigration = data.tasks.some(
     (task) => !Array.isArray(task.subtasks)
+    
   )
+    const needsTaskSubjectMigration =
+    data.tasks.some(
+      (task) =>
+        task.subjectId !== null &&
+        task.subjectId !== undefined &&
+        !isString(task.subjectId)
+    )
 
-  if (
+    if (
     !needsDateMigration &&
+    !needsCurriculumMigration &&
+    !needsVersionMigration &&
     !needsTaskTypeMigration &&
-    !needsSubtasksMigration
+    !needsSubtasksMigration &&
+    !needsTaskSubjectMigration
   ) {
     return data
   }
@@ -612,9 +765,18 @@ function migrateStoredCalendar(data) {
 
     return shiftBackOneCalendarYear(date).toISOString()
   }
-
-  return {
+  const curriculum = needsCurriculumMigration
+    ? data.subjects.map((subject) =>
+        createSubjectCurriculum(subject.id)
+      )
+    : data.curriculum
+  
+    return {
     ...data,
+
+    version: VERSION,
+
+    curriculum,
 
     tasks: data.tasks.map((task) => ({
       ...task,
@@ -721,8 +883,7 @@ export function safeReadStorage() {
   }
 
   try {
-    const migrated = migrateStoredCalendar(parsed)
-
+    const migrated = migrateStoredData(parsed)
     validateData(migrated)
 
     if (migrated !== parsed) {
