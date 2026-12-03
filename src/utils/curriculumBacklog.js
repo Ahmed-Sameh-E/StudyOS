@@ -8,12 +8,14 @@ const ACTIONS = {
 }
 
 const ACTION_LABELS = {
-  [ACTIONS.STUDY]: 'مذاكرة',
-  [ACTIONS.PRACTICE]: 'حل',
-  [ACTIONS.REVIEW]: 'مراجعة',
-  [ACTIONS.MASTER]: 'إتقان',
-}
+  study: "Study",
+  practice: "Practice",
+  review: "Review",
+  master: "Master",
+};
 
+export const getActionLabel = (action) =>
+  ACTION_LABELS[action] || action;
 const flattenCurriculumNodes = (
   nodes,
   path = [],
