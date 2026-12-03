@@ -15,6 +15,7 @@ export const NAV_ITEMS = [
   { id: 'tasks', label: 'Tasks', icon: 'CheckSquare2' },
   { id: 'schedule', label: 'Schedule', icon: 'CalendarDays' },
   { id: 'subjects', label: 'Subjects', icon: 'BookOpen' },
+  { id: 'backlog', label: 'Study Backlog', icon: 'GraduationCap' },
   { id: 'goals', label: 'Goals', icon: 'Target' },
   { id: 'statistics', label: 'Statistics', icon: 'ChartNoAxesCombined' },
   { id: 'notes', label: 'Notes', icon: 'NotebookPen' },
