@@ -79,7 +79,8 @@ export function useStudyOS() {
         const startedAt =
           current.timer.startedAt ||
           new Date(
-            studyNow().getTime() - current.timer.durationSeconds * 1000
+            studyNow().getTime() -
+              current.timer.durationSeconds * 1000
           ).toISOString()
 
         return {
@@ -130,7 +131,10 @@ export function useStudyOS() {
     (key, item) => {
       commit(key, [
         ...latest.current[key],
-        { ...item, id: item.id || makeId() },
+        {
+          ...item,
+          id: item.id || makeId(),
+        },
       ])
     },
     [commit]
@@ -141,7 +145,9 @@ export function useStudyOS() {
       commit(
         key,
         latest.current[key].map((item) =>
-          item.id === id ? { ...item, ...changes } : item
+          item.id === id
+            ? { ...item, ...changes }
+            : item
         )
       )
     },
@@ -152,7 +158,9 @@ export function useStudyOS() {
     (key, id) => {
       commit(
         key,
-        latest.current[key].filter((item) => item.id !== id)
+        latest.current[key].filter(
+          (item) => item.id !== id
+        )
       )
     },
     [commit]
@@ -215,10 +223,12 @@ export function useStudyOS() {
   const updateCurriculumTree = useCallback(
     (subjectId, transformer) =>
       update((current) => {
-        const subjectIndex = current.curriculum.findIndex(
-          (subjectCurriculum) =>
-            subjectCurriculum.subjectId === subjectId
-        )
+        const subjectIndex =
+          current.curriculum.findIndex(
+            (subjectCurriculum) =>
+              subjectCurriculum.subjectId ===
+              subjectId
+          )
 
         if (subjectIndex === -1) {
           return current
@@ -231,11 +241,16 @@ export function useStudyOS() {
           subjectCurriculum.children || []
         )
 
-        if (nextChildren === subjectCurriculum.children) {
+        if (
+          nextChildren ===
+          subjectCurriculum.children
+        ) {
           return current
         }
 
-        const curriculum = [...current.curriculum]
+        const curriculum = [
+          ...current.curriculum,
+        ]
 
         curriculum[subjectIndex] = {
           ...subjectCurriculum,
@@ -250,341 +265,382 @@ export function useStudyOS() {
     [update]
   )
 
-  const updateNodes = useCallback((nodes, targetId, updater) => {
-    if (!Array.isArray(nodes)) {
-      return {
-        nodes,
-        changed: false,
-      }
-    }
-
-    let changed = false
-
-    const nextNodes = nodes.map((node) => {
-      if (!node || typeof node !== 'object') {
-        return node
-      }
-
-      if (node.id === targetId) {
-        changed = true
-        return updater(node)
-      }
-
-      if (Array.isArray(node.children)) {
-        const result = updateNodes(
-          node.children,
-          targetId,
-          updater
-        )
-
-        if (result.changed) {
-          changed = true
-
-          return {
-            ...node,
-            children: result.nodes,
-          }
+  const updateNodes = useCallback(
+    (nodes, targetId, updater) => {
+      if (!Array.isArray(nodes)) {
+        return {
+          nodes,
+          changed: false,
         }
       }
 
-      return node
-    })
+      let changed = false
 
-    return {
-      nodes: changed ? nextNodes : nodes,
-      changed,
-    }
-  }, [])
+      const nextNodes = nodes.map((node) => {
+        if (!node || typeof node !== 'object') {
+          return node
+        }
+
+        if (node.id === targetId) {
+          changed = true
+          return updater(node)
+        }
+
+        if (Array.isArray(node.children)) {
+          const result = updateNodes(
+            node.children,
+            targetId,
+            updater
+          )
+
+          if (result.changed) {
+            changed = true
+
+            return {
+              ...node,
+              children: result.nodes,
+            }
+          }
+        }
+
+        return node
+      })
+
+      return {
+        nodes: changed ? nextNodes : nodes,
+        changed,
+      }
+    },
+    []
+  )
 
   // Add curriculum node
-    const addCurriculumNode = useCallback(
-  (
-    subjectId,
-    parentId,
-    {
-      type,
-      title,
-      taught = false,
-    }
-  ) => {
-    const nodeId = makeId()
-
-    updateCurriculumTree(subjectId, (nodes) => {
-      const node = {
-        id: nodeId,
+  const addCurriculumNode = useCallback(
+    (
+      subjectId,
+      parentId,
+      {
         type,
-        title: title || "New item",
+        title,
+        taught = false,
       }
+    ) => {
+      const nodeId = makeId()
 
-      if (type === "lesson") {
-        Object.assign(node, {
-          taught,
-          studied: false,
-          practiced: false,
-          reviewed: false,
-          mastered: false,
-          history: [],
-        })
-      } else {
-        node.children = []
-      }
+      updateCurriculumTree(
+        subjectId,
+        (nodes) => {
+          const node = {
+            id: nodeId,
+            type,
+            title: title || 'New item',
+          }
 
-      if (!parentId) {
-        return [...nodes, node]
-      }
+          if (type === 'lesson') {
+            Object.assign(node, {
+              taught,
+              studied: false,
+              practiced: false,
+              reviewed: false,
+              mastered: false,
+              history: [],
+            })
+          } else {
+            node.children = []
+          }
 
-      const result = updateNodes(
-        nodes,
-        parentId,
-        (parent) => ({
-          ...parent,
-          children: [
-            ...(Array.isArray(parent.children)
-              ? parent.children
-              : []),
-            node,
-          ],
-        })
+          if (!parentId) {
+            return [...nodes, node]
+          }
+
+          const result = updateNodes(
+            nodes,
+            parentId,
+            (parent) => ({
+              ...parent,
+
+              children: [
+                ...(Array.isArray(
+                  parent.children
+                )
+                  ? parent.children
+                  : []),
+                node,
+              ],
+            })
+          )
+
+          return result.changed
+            ? result.nodes
+            : nodes
+        }
       )
 
-      return result.changed ? result.nodes : nodes
-    })
-
-    return nodeId
-  },
-  [updateCurriculumTree, updateNodes]
-)
+      return nodeId
+    },
+    [updateCurriculumTree, updateNodes]
+  )
 
   // Add multiple generated lessons
   const addCurriculumLessons = useCallback(
-  (
-    subjectId,
-    parentId,
-    count = 1,
-  ) => {
-    const safeCount = Math.max(
-      0,
-      Math.min(
-        50,
-        Number(count) || 0,
-      ),
-    );
-
-    if (!safeCount) {
-      return;
-    }
-
-    updateCurriculumTree(
+    (
       subjectId,
-      (nodes) => {
-        const existingLessonCount =
-          parentId
-            ? (() => {
-                let count = 0;
+      parentId,
+      count = 1
+    ) => {
+      const safeCount = Math.max(
+        0,
+        Math.min(
+          50,
+          Number(count) || 0
+        )
+      )
 
-                const walk = (items) => {
-                  if (!Array.isArray(items)) {
-                    return;
-                  }
+      if (!safeCount) {
+        return
+      }
 
-                  for (const item of items) {
-                    if (
-                      item.id ===
-                      parentId
-                    ) {
-                      count =
-                        Array.isArray(
-                          item.children,
-                        )
-                          ? item.children.filter(
-                              (child) =>
-                                child.type ===
-                                "lesson",
-                            ).length
-                          : 0;
+      updateCurriculumTree(
+        subjectId,
+        (nodes) => {
+          const existingLessonCount =
+            parentId
+              ? (() => {
+                  let count = 0
 
-                      return;
+                  const walk = (items) => {
+                    if (!Array.isArray(items)) {
+                      return
                     }
 
-                    if (
-                      item.children?.length
-                    ) {
-                      walk(
-                        item.children,
-                      );
+                    for (const item of items) {
+                      if (
+                        item.id === parentId
+                      ) {
+                        count =
+                          Array.isArray(
+                            item.children
+                          )
+                            ? item.children.filter(
+                                (child) =>
+                                  child.type ===
+                                  'lesson'
+                              ).length
+                            : 0
+
+                        return
+                      }
+
+                      if (
+                        item.children?.length
+                      ) {
+                        walk(item.children)
+                      }
                     }
                   }
-                };
 
-                walk(nodes);
+                  walk(nodes)
 
-                return count;
-              })()
-            : nodes.filter(
-                (node) =>
-                  node.type ===
-                  "lesson",
-              ).length;
+                  return count
+                })()
+              : nodes.filter(
+                  (node) =>
+                    node.type ===
+                    'lesson'
+                ).length
 
-        let result = nodes;
+          let result = nodes
 
-        for (
-          let index = 0;
-          index < safeCount;
-          index += 1
-        ) {
-          const lessonNumber =
-            existingLessonCount +
-            index +
-            1;
+          for (
+            let index = 0;
+            index < safeCount;
+            index += 1
+          ) {
+            const lessonNumber =
+              existingLessonCount +
+              index +
+              1
 
-          const lesson = {
-            id: makeId(),
-            type: "lesson",
-            title: `Lesson ${lessonNumber}`,
-            taught: false,
-            studied: false,
-            practiced: false,
-            reviewed: false,
-            mastered: false,
-            history: [],
-          };
+            const lesson = {
+              id: makeId(),
+              type: 'lesson',
+              title: `Lesson ${lessonNumber}`,
+              taught: false,
+              studied: false,
+              practiced: false,
+              reviewed: false,
+              mastered: false,
+              history: [],
+            }
 
-          if (!parentId) {
-            result = [
-              ...result,
-              lesson,
-            ];
-            continue;
+            if (!parentId) {
+              result = [
+                ...result,
+                lesson,
+              ]
+
+              continue
+            }
+
+            const updated =
+              updateNodes(
+                result,
+                parentId,
+                (parent) => ({
+                  ...parent,
+
+                  children: [
+                    ...(Array.isArray(
+                      parent.children
+                    )
+                      ? parent.children
+                      : []),
+                    lesson,
+                  ],
+                })
+              )
+
+            if (updated.changed) {
+              result = updated.nodes
+            }
           }
 
-          const updated =
-            updateNodes(
-              result,
-              parentId,
-              (parent) => ({
-                ...parent,
-                children: [
-                  ...(Array.isArray(
-                    parent.children,
-                  )
-                    ? parent.children
-                    : []),
-                  lesson,
-                ],
-              }),
-            );
-
-          if (updated.changed) {
-            result =
-              updated.nodes;
-          }
+          return result
         }
+      )
+    },
+    [updateCurriculumTree, updateNodes]
+  )
 
-        return result;
-      },
-    );
-  },
-  [updateCurriculumTree, updateNodes],
-);
-  
   // Rename curriculum node
   const renameCurriculumNode = useCallback(
     (subjectId, nodeId, title) =>
-      updateCurriculumTree(subjectId, (nodes) => {
-        const nextTitle = String(title || '').trim()
+      updateCurriculumTree(
+        subjectId,
+        (nodes) => {
+          const nextTitle = String(
+            title || ''
+          ).trim()
 
-        if (!nextTitle) {
-          return nodes
+          if (!nextTitle) {
+            return nodes
+          }
+
+          const result = updateNodes(
+            nodes,
+            nodeId,
+            (node) => ({
+              ...node,
+              title: nextTitle,
+            })
+          )
+
+          return result.changed
+            ? result.nodes
+            : nodes
         }
-
-        const result = updateNodes(
-          nodes,
-          nodeId,
-          (node) => ({
-            ...node,
-            title: nextTitle,
-          })
-        )
-
-        return result.changed ? result.nodes : nodes
-      }),
+      ),
     [updateCurriculumTree, updateNodes]
   )
 
   // Delete curriculum node
   const deleteCurriculumNode = useCallback(
     (subjectId, nodeId) =>
-      updateCurriculumTree(subjectId, (nodes) => {
-        const removeNode = (items) => {
-          if (!Array.isArray(items)) {
-            return {
-              nodes: items,
-              changed: false,
-            }
-          }
-
-          let changed = false
-
-          const next = []
-
-          for (const node of items) {
-            if (!node || typeof node !== 'object') {
-              next.push(node)
-              continue
-            }
-
-            if (node.id === nodeId) {
-              changed = true
-              continue
-            }
-
-            if (Array.isArray(node.children)) {
-              const result = removeNode(node.children)
-
-              if (result.changed) {
-                changed = true
-
-                next.push({
-                  ...node,
-                  children: result.nodes,
-                })
-
-                continue
+      updateCurriculumTree(
+        subjectId,
+        (nodes) => {
+          const removeNode = (items) => {
+            if (!Array.isArray(items)) {
+              return {
+                nodes: items,
+                changed: false,
               }
             }
 
-            next.push(node)
+            let changed = false
+
+            const next = []
+
+            for (const node of items) {
+              if (
+                !node ||
+                typeof node !== 'object'
+              ) {
+                next.push(node)
+                continue
+              }
+
+              if (node.id === nodeId) {
+                changed = true
+                continue
+              }
+
+              if (
+                Array.isArray(
+                  node.children
+                )
+              ) {
+                const result =
+                  removeNode(
+                    node.children
+                  )
+
+                if (result.changed) {
+                  changed = true
+
+                  next.push({
+                    ...node,
+                    children: result.nodes,
+                  })
+
+                  continue
+                }
+              }
+
+              next.push(node)
+            }
+
+            return {
+              nodes: changed ? next : items,
+              changed,
+            }
           }
 
-          return {
-            nodes: changed ? next : items,
-            changed,
-          }
+          const result =
+            removeNode(nodes)
+
+          return result.changed
+            ? result.nodes
+            : nodes
         }
-
-        const result = removeNode(nodes)
-
-        return result.changed ? result.nodes : nodes
-      }),
+      ),
     [updateCurriculumTree]
   )
 
   // Mark lesson as taught / not taught
   const setCurriculumTaught = useCallback(
-    (subjectId, lessonId, taught) =>
-      updateCurriculumTree(subjectId, (nodes) => {
-        const result = updateNodes(
-          nodes,
-          lessonId,
-          (node) => ({
-            ...node,
-            taught: Boolean(taught),
-          })
-        )
+    (
+      subjectId,
+      lessonId,
+      taught
+    ) =>
+      updateCurriculumTree(
+        subjectId,
+        (nodes) => {
+          const result = updateNodes(
+            nodes,
+            lessonId,
+            (node) => ({
+              ...node,
+              taught: Boolean(taught),
+            })
+          )
 
-        return result.changed ? result.nodes : nodes
-      }),
+          return result.changed
+            ? result.nodes
+            : nodes
+        }
+      ),
     [updateCurriculumTree, updateNodes]
   )
 
@@ -597,95 +653,153 @@ export function useStudyOS() {
       durationMinutes = 0
     ) =>
       update((current) => {
-        const validActions = [
-          'study',
-          'practice',
-          'review',
-          'master',
-        ]
+        const actionFields = {
+          study: 'studied',
+          practice: 'practiced',
+          review: 'reviewed',
+          master: 'mastered',
+        }
 
-        if (!validActions.includes(action)) {
+        const field =
+          actionFields[action]
+
+        if (!field) {
           return current
         }
 
         let changed = false
 
-        const updateNodesRecursive = (nodes) => {
+        const updateNodesRecursive = (
+          nodes
+        ) => {
           if (!Array.isArray(nodes)) {
             return nodes
           }
 
           return nodes.map((node) => {
-            if (!node || typeof node !== 'object') {
+            if (
+              !node ||
+              typeof node !== 'object'
+            ) {
               return node
             }
 
-            if (node.type === 'lesson') {
-              if (node.id !== lessonId) {
+            if (
+              node.type === 'lesson'
+            ) {
+              if (
+                node.id !== lessonId
+              ) {
                 return node
               }
 
               changed = true
 
-              const now = studyNow().toISOString()
+              const currentlyCompleted =
+                Boolean(node[field])
 
-              const historyItem = {
-                id: makeId(),
-                action,
-                date: now,
-                durationMinutes:
-                  Number.isFinite(durationMinutes) &&
-                  durationMinutes >= 0
-                    ? durationMinutes
-                    : 0,
+              const nextCompleted =
+                !currentlyCompleted
+
+              const history =
+                Array.isArray(
+                  node.history
+                )
+                  ? node.history
+                  : []
+
+              if (nextCompleted) {
+                const historyItem = {
+                  id: makeId(),
+                  action,
+                  date: studyNow().toISOString(),
+                  durationMinutes:
+                    Number.isFinite(
+                      durationMinutes
+                    ) &&
+                    durationMinutes >= 0
+                      ? durationMinutes
+                      : 0,
+                }
+
+                return {
+                  ...node,
+                  [field]: true,
+                  history: [
+                    ...history,
+                    historyItem,
+                  ],
+                }
               }
 
-              const field =
-                action === 'study'
-                  ? 'studied'
-                  : action === 'practice'
-                    ? 'practiced'
-                    : action === 'review'
-                      ? 'reviewed'
-                      : 'mastered'
+              let removeIndex = -1
+
+              for (
+                let index =
+                  history.length - 1;
+                index >= 0;
+                index -= 1
+              ) {
+                if (
+                  history[index]?.action ===
+                  action
+                ) {
+                  removeIndex = index
+                  break
+                }
+              }
 
               return {
                 ...node,
-                [field]: true,
-                history: [
-                  ...(Array.isArray(node.history)
-                    ? node.history
-                    : []),
-                  historyItem,
-                ],
+                [field]: false,
+                history:
+                  removeIndex >= 0
+                    ? history.filter(
+                        (_, index) =>
+                          index !==
+                          removeIndex
+                      )
+                    : history,
               }
+            }
+
+            if (
+              !Array.isArray(
+                node.children
+              )
+            ) {
+              return node
             }
 
             return {
               ...node,
-              children: updateNodesRecursive(
-                node.children
-              ),
+              children:
+                updateNodesRecursive(
+                  node.children
+                ),
             }
           })
         }
 
-        const curriculum = current.curriculum.map(
-          (subjectCurriculum) => {
-            if (
-              subjectCurriculum.subjectId !== subjectId
-            ) {
-              return subjectCurriculum
-            }
+        const curriculum =
+          current.curriculum.map(
+            (subjectCurriculum) => {
+              if (
+                subjectCurriculum.subjectId !==
+                subjectId
+              ) {
+                return subjectCurriculum
+              }
 
-            return {
-              ...subjectCurriculum,
-              children: updateNodesRecursive(
-                subjectCurriculum.children
-              ),
+              return {
+                ...subjectCurriculum,
+                children:
+                  updateNodesRecursive(
+                    subjectCurriculum.children
+                  ),
+              }
             }
-          }
-        )
+          )
 
         if (!changed) {
           return current
@@ -730,7 +844,8 @@ export function useStudyOS() {
     const timer = latest.current.timer
 
     const remaining =
-      timer.remainingSeconds || timer.durationSeconds
+      timer.remainingSeconds ||
+      timer.durationSeconds
 
     const startedAt = Date.now()
 
@@ -747,7 +862,8 @@ export function useStudyOS() {
           current.timer.startedAt ||
           studyNow().toISOString(),
         endAt: new Date(
-          startedAt + remaining * 1000
+          startedAt +
+            remaining * 1000
         ).toISOString(),
       },
     }))
@@ -755,13 +871,17 @@ export function useStudyOS() {
 
   // Pause timer
   const pauseTimer = useCallback(() => {
-    const timer = latest.current.timer
+    const timer =
+      latest.current.timer
 
     const remaining = timer.endAt
       ? Math.max(
           0,
           Math.ceil(
-            (new Date(timer.endAt).getTime() - Date.now()) /
+            (new Date(
+              timer.endAt
+            ).getTime() -
+              Date.now()) /
               1000
           )
         )
@@ -769,7 +889,8 @@ export function useStudyOS() {
 
     setTimer({
       isRunning: false,
-      remainingSeconds: remaining,
+      remainingSeconds:
+        remaining,
       endAt: null,
     })
   }, [setTimer])
@@ -778,11 +899,13 @@ export function useStudyOS() {
   const resetTimer = useCallback(
     (
       durationSeconds =
-        latest.current.timer.durationSeconds
+        latest.current.timer
+          .durationSeconds
     ) => {
       setTimer({
         durationSeconds,
-        remainingSeconds: durationSeconds,
+        remainingSeconds:
+          durationSeconds,
         isRunning: false,
         endAt: null,
         startedAt: null,
@@ -794,8 +917,13 @@ export function useStudyOS() {
   // Import backup
   const importData = useCallback(
     (next) => {
-      const copied = JSON.parse(JSON.stringify(next))
-      const migrated = migrateStoredData(copied)
+      const copied =
+        JSON.parse(
+          JSON.stringify(next)
+        )
+
+      const migrated =
+        migrateStoredData(copied)
 
       validateData(migrated)
 
@@ -820,17 +948,26 @@ export function useStudyOS() {
 
   // Study backlog
   const backlog = useMemo(
-    () => buildStudyBacklog(data.curriculum),
+    () =>
+      buildStudyBacklog(
+        data.curriculum
+      ),
     [data.curriculum]
   )
 
   const backlogSummary = useMemo(
-    () => getBacklogSummary(data.curriculum),
+    () =>
+      getBacklogSummary(
+        data.curriculum
+      ),
     [data.curriculum]
   )
 
   const bestBacklogItem = useMemo(
-    () => getBestBacklogItem(data.curriculum),
+    () =>
+      getBestBacklogItem(
+        data.curriculum
+      ),
     [data.curriculum]
   )
 
@@ -840,107 +977,173 @@ export function useStudyOS() {
     const today = todayKey(now)
 
     const weekStart = new Date(now)
-    const dayOfWeek = (now.getDay() + 6) % 7
 
-    weekStart.setDate(now.getDate() - dayOfWeek)
-    weekStart.setHours(0, 0, 0, 0)
+    const dayOfWeek =
+      (now.getDay() + 6) % 7
 
-    const weekEnd = new Date(weekStart)
-    weekEnd.setDate(weekEnd.getDate() + 7)
-
-    const monthStart = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      1
+    weekStart.setDate(
+      now.getDate() - dayOfWeek
     )
 
-    const monthEnd = new Date(
-      now.getFullYear(),
-      now.getMonth() + 1,
-      1
+    weekStart.setHours(
+      0,
+      0,
+      0,
+      0
     )
 
-    const sessions = data.sessions.filter((session) =>
-      Number.isFinite(
-        new Date(session.completedAt).getTime()
+    const weekEnd =
+      new Date(weekStart)
+
+    weekEnd.setDate(
+      weekEnd.getDate() + 7
+    )
+
+    const monthStart =
+      new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        1
       )
-    )
 
-    const dayMinutes = (dateKey) =>
+    const monthEnd =
+      new Date(
+        now.getFullYear(),
+        now.getMonth() + 1,
+        1
+      )
+
+    const sessions =
+      data.sessions.filter(
+        (session) =>
+          Number.isFinite(
+            new Date(
+              session.completedAt
+            ).getTime()
+          )
+      )
+
+    const dayMinutes = (
+      dateKey
+    ) =>
       sessions
         .filter(
           (session) =>
             todayKey(
-              new Date(session.completedAt)
+              new Date(
+                session.completedAt
+              )
             ) === dateKey
         )
         .reduce(
-          (sum, session) =>
-            sum + session.durationMinutes,
+          (
+            sum,
+            session
+          ) =>
+            sum +
+            session.durationMinutes,
           0
         )
 
-    const daily = dayMinutes(today)
+    const daily =
+      dayMinutes(today)
 
-    const weekly = sessions
-      .filter((session) => {
-        const date = new Date(session.completedAt)
+    const weekly =
+      sessions
+        .filter((session) => {
+          const date =
+            new Date(
+              session.completedAt
+            )
 
-        return date >= weekStart && date < weekEnd
-      })
-      .reduce(
-        (sum, session) =>
-          sum + session.durationMinutes,
-        0
-      )
+          return (
+            date >= weekStart &&
+            date < weekEnd
+          )
+        })
+        .reduce(
+          (
+            sum,
+            session
+          ) =>
+            sum +
+            session.durationMinutes,
+          0
+        )
 
-    const monthly = sessions
-      .filter((session) => {
-        const date = new Date(session.completedAt)
+    const monthly =
+      sessions
+        .filter((session) => {
+          const date =
+            new Date(
+              session.completedAt
+            )
 
-        return date >= monthStart && date < monthEnd
-      })
-      .reduce(
-        (sum, session) =>
-          sum + session.durationMinutes,
-        0
-      )
+          return (
+            date >= monthStart &&
+            date < monthEnd
+          )
+        })
+        .reduce(
+          (
+            sum,
+            session
+          ) =>
+            sum +
+            session.durationMinutes,
+          0
+        )
 
     let streak = 0
 
-    const cursor = new Date(now)
+    const cursor =
+      new Date(now)
 
-    const studiedToday = sessions.some(
-      (session) =>
-        todayKey(
-          new Date(session.completedAt)
-        ) === today
-    )
+    const studiedToday =
+      sessions.some(
+        (session) =>
+          todayKey(
+            new Date(
+              session.completedAt
+            )
+          ) === today
+      )
 
     if (!studiedToday) {
-      cursor.setDate(cursor.getDate() - 1)
+      cursor.setDate(
+        cursor.getDate() - 1
+      )
     }
 
     while (
       sessions.some(
         (session) =>
           todayKey(
-            new Date(session.completedAt)
-          ) === todayKey(cursor)
+            new Date(
+              session.completedAt
+            )
+          ) ===
+          todayKey(cursor)
       )
     ) {
       streak += 1
-      cursor.setDate(cursor.getDate() - 1)
+
+      cursor.setDate(
+        cursor.getDate() - 1
+      )
     }
 
     let longest = 0
 
     const activeDays = [
       ...new Set(
-        sessions.map((session) =>
-          todayKey(
-            new Date(session.completedAt)
-          )
+        sessions.map(
+          (session) =>
+            todayKey(
+              new Date(
+                session.completedAt
+              )
+            )
         )
       ),
     ].sort()
@@ -948,25 +1151,36 @@ export function useStudyOS() {
     let chain = 0
     let prior = null
 
-    activeDays.forEach((day) => {
-      const date = new Date(`${day}T12:00:00`)
+    activeDays.forEach(
+      (day) => {
+        const date =
+          new Date(
+            `${day}T12:00:00`
+          )
 
-      if (prior) {
-        const delta = Math.round(
-          (date - prior) / 86400000
+        if (prior) {
+          const delta =
+            Math.round(
+              (date - prior) /
+                86400000
+            )
+
+          chain =
+            delta === 1
+              ? chain + 1
+              : 1
+        } else {
+          chain = 1
+        }
+
+        longest = Math.max(
+          longest,
+          chain
         )
 
-        chain =
-          delta === 1
-            ? chain + 1
-            : 1
-      } else {
-        chain = 1
+        prior = date
       }
-
-      longest = Math.max(longest, chain)
-      prior = date
-    })
+    )
 
     return {
       daily,
@@ -979,16 +1193,20 @@ export function useStudyOS() {
   }, [data.sessions])
 
   const timerRemainingSeconds =
-    data.timer.isRunning && data.timer.endAt
+    data.timer.isRunning &&
+    data.timer.endAt
       ? Math.max(
           0,
           Math.ceil(
-            (new Date(data.timer.endAt).getTime() -
+            (new Date(
+              data.timer.endAt
+            ).getTime() -
               minuteNow) /
               1000
           )
         )
-      : data.timer.remainingSeconds
+      : data.timer
+          .remainingSeconds
 
   return {
     data,
@@ -1026,6 +1244,7 @@ export function useStudyOS() {
 
     timerRemainingSeconds,
     storageWarning,
+
     clearStorageWarning: () =>
       setStorageWarning(null),
   }
