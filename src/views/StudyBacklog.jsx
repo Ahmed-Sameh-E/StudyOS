@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import {
   ACTIONS,
   getActionLabel,
+  getCurriculumLessons,
 } from "../utils/curriculumBacklog";
 
 const actionConfig = {
@@ -21,34 +22,21 @@ const actionConfig = {
     icon: BookOpen,
     className: "study",
   },
+
   [ACTIONS.PRACTICE]: {
     icon: Pencil,
     className: "practice",
   },
+
   [ACTIONS.REVIEW]: {
     icon: RotateCcw,
     className: "review",
   },
+
   [ACTIONS.MASTER]: {
     icon: Star,
     className: "master",
   },
-};
-
-const stateIcon = {
-  severe: Circle,
-  medium: Clock3,
-  review: RotateCcw,
-  mastery: Star,
-  complete: Check,
-};
-
-const stateClass = {
-  severe: "backlog-severe",
-  medium: "backlog-medium",
-  review: "backlog-review",
-  mastery: "backlog-mastery",
-  complete: "backlog-complete",
 };
 
 const actionField = {
@@ -57,6 +45,13 @@ const actionField = {
   [ACTIONS.REVIEW]: "reviewed",
   [ACTIONS.MASTER]: "mastered",
 };
+
+const actionOrder = [
+  ACTIONS.STUDY,
+  ACTIONS.PRACTICE,
+  ACTIONS.REVIEW,
+  ACTIONS.MASTER,
+];
 
 const getPathLabel = (path = []) =>
   path
@@ -68,108 +63,476 @@ const getPathLabel = (path = []) =>
     .filter(Boolean)
     .join(" / ");
 
-const LessonActions = ({
-  lesson,
-  onAction,
-}) => {
-  return (
-    <div className="backlog-actions">
-      {Object.values(ACTIONS).map((action) => {
-        const config = actionConfig[action];
-        const Icon = config.icon;
-        const completed = Boolean(
-          lesson[actionField[action]],
-        );
+const getLessonState = (lesson) => {
+  if (!lesson?.taught) {
+    return "not-taught";
+  }
 
-        return (
-          <button
-            key={action}
-            type="button"
-            className={`backlog-action ${config.className}${
-              completed ? " is-complete" : ""
-            }`}
-            onClick={() =>
-              onAction(lesson, action)
-            }
-            title={
-              completed
-                ? `Undo ${getActionLabel(action)}`
-                : getActionLabel(action)
-            }
-            aria-pressed={completed}
-          >
-            <span className="backlog-action-icon">
-              {completed ? (
-                <Check size={14} />
-              ) : (
-                <Icon size={14} />
-              )}
-            </span>
+  if (!lesson.studied) {
+    return "severe";
+  }
 
-            <span>
-              {getActionLabel(action)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
+  if (!lesson.practiced) {
+    return "medium";
+  }
+
+  if (!lesson.reviewed) {
+    return "review";
+  }
+
+  if (!lesson.mastered) {
+    return "mastery";
+  }
+
+  return "complete";
 };
 
-function LessonCard({
-  lesson,
-  onAction,
-}) {
-  const [expanded, setExpanded] =
-    useState(false);
+const getStateLabel = (state) => {
+  switch (state) {
+    case "severe":
+      return "Not started";
 
-  const StateIcon =
-    stateIcon[lesson.state] || Circle;
+    case "medium":
+      return "Needs practice";
 
-  const pathLabel = getPathLabel(
-    lesson.path,
-  );
+    case "review":
+      return "Needs review";
 
-  const completedCount = [
+    case "mastery":
+      return "Needs mastery";
+
+    case "complete":
+      return "Mastered";
+
+    default:
+      return "Not taught";
+  }
+};
+
+const getStateIcon = (state) => {
+  switch (state) {
+    case "severe":
+      return Circle;
+
+    case "medium":
+      return Clock3;
+
+    case "review":
+      return RotateCcw;
+
+    case "mastery":
+      return Star;
+
+    case "complete":
+      return Check;
+
+    default:
+      return Circle;
+  }
+};
+
+const getStateClass = (state) => {
+  switch (state) {
+    case "severe":
+      return "backlog-severe";
+
+    case "medium":
+      return "backlog-medium";
+
+    case "review":
+      return "backlog-review";
+
+    case "mastery":
+      return "backlog-mastery";
+
+    case "complete":
+      return "backlog-complete";
+
+    default:
+      return "";
+  }
+};
+
+const getProgress = (lesson) => {
+  if (!lesson?.taught) {
+    return 0;
+  }
+
+  const completed = [
     lesson.studied,
     lesson.practiced,
     lesson.reviewed,
     lesson.mastered,
   ].filter(Boolean).length;
 
+  return Math.round((completed / 4) * 100);
+};
+
+const getMissingActions = (lesson) =>
+  actionOrder.filter(
+    (action) => !lesson?.[actionField[action]],
+  );
+
+const getCompletedActions = (lesson) =>
+  actionOrder.filter(
+    (action) => Boolean(lesson?.[actionField[action]]),
+  );
+
+const getLastHistoryDate = (lesson) => {
+  if (!Array.isArray(lesson?.history)) {
+    return null;
+  }
+
+  let latest = null;
+
+  lesson.history.forEach((item) => {
+    if (!item?.date) {
+      return;
+    }
+
+    const date = new Date(item.date);
+
+    if (Number.isNaN(date.getTime())) {
+      return;
+    }
+
+    if (!latest || date > latest) {
+      latest = date;
+    }
+  });
+
+  return latest;
+};
+
+const getLessonScore = (lesson) => {
+  const state = getLessonState(lesson);
+
+  const stateScore = {
+    severe: 100,
+    medium: 75,
+    review: 50,
+    mastery: 30,
+    complete: 0,
+    "not-taught": 0,
+  };
+
+  const lastDate = getLastHistoryDate(lesson);
+
+  if (!lastDate) {
+    return stateScore[state] + 40;
+  }
+
+  const age =
+    Math.max(
+      0,
+      Math.floor(
+        (Date.now() - lastDate.getTime()) /
+          86400000,
+      ),
+    );
+
+  return (
+    stateScore[state] +
+    Math.min(age, 30)
+  );
+};
+
+const normalizeLesson = ({
+  lesson,
+  subjectId,
+  curriculumId,
+  backlogItem,
+}) => {
+  const source = backlogItem || lesson;
+
+  const state = getLessonState(source);
+
+  return {
+    ...source,
+
+    id: lesson.id,
+
+    subjectId,
+
+    curriculumId,
+
+    title: lesson.title,
+
+    type: "lesson",
+
+    taught: Boolean(source.taught),
+
+    studied: Boolean(source.studied),
+
+    practiced: Boolean(source.practiced),
+
+    reviewed: Boolean(source.reviewed),
+
+    mastered: Boolean(source.mastered),
+
+    state,
+
+    stateLabel: getStateLabel(state),
+
+    progress: getProgress(source),
+
+    missingActions: getMissingActions(source),
+
+    missingActionLabels: getMissingActions(
+      source,
+    ).map(getActionLabel),
+
+    completedActions: getCompletedActions(
+      source,
+    ),
+
+    completedActionLabels:
+      getCompletedActions(source).map(
+        getActionLabel,
+      ),
+
+    nextAction:
+      getMissingActions(source)[0] || null,
+
+    nextActionLabel:
+      getMissingActions(source).length
+        ? getActionLabel(
+            getMissingActions(source)[0],
+          )
+        : null,
+
+    lastHistoryDate:
+      getLastHistoryDate(source)?.toISOString() ||
+      null,
+
+    path: lesson.path || [],
+
+    score: getLessonScore(source),
+  };
+};
+
+function StageButton({
+  lesson,
+  action,
+  onAction,
+}) {
+  const config = actionConfig[action];
+
+  const Icon = config.icon;
+
+  const field = actionField[action];
+
+  const completed = Boolean(
+    lesson[field],
+  );
+
+  return (
+    <button
+      type="button"
+      className={`backlog-stage-button ${config.className}${
+        completed ? " is-complete" : ""
+      }`}
+      onClick={() =>
+        onAction(lesson, action)
+      }
+      aria-pressed={completed}
+      title={
+        completed
+          ? `Undo ${getActionLabel(action)}`
+          : getActionLabel(action)
+      }
+    >
+      <span className="backlog-stage-icon">
+        {completed ? (
+          <Check size={15} />
+        ) : (
+          <Icon size={15} />
+        )}
+      </span>
+
+      <span className="backlog-stage-copy">
+        <strong>
+          {getActionLabel(action)}
+        </strong>
+
+        <small>
+          {completed
+            ? "Completed"
+            : action === ACTIONS.STUDY
+              ? "Build understanding"
+              : action === ACTIONS.PRACTICE
+                ? "Solve and apply"
+                : action === ACTIONS.REVIEW
+                  ? "Reinforce memory"
+                  : "Confirm mastery"}
+        </small>
+      </span>
+
+      <span className="backlog-stage-check">
+        {completed ? (
+          <Check size={14} />
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+function LessonDetails({
+  lesson,
+  onAction,
+}) {
+  return (
+    <div className="backlog-lesson-details">
+      <div className="backlog-detail-top">
+        <div>
+          <span className="backlog-detail-eyebrow">
+            Learning progress
+          </span>
+
+          <strong>
+            {lesson.progress}% complete
+          </strong>
+        </div>
+
+        <span className="backlog-detail-count">
+          {lesson.completedActions.length}/4
+        </span>
+      </div>
+
+      <div className="backlog-detail-progress">
+        <span
+          style={{
+            width: `${lesson.progress}%`,
+          }}
+        />
+      </div>
+
+      <div className="backlog-stage-grid">
+        {actionOrder.map((action) => (
+          <StageButton
+            key={action}
+            lesson={lesson}
+            action={action}
+            onAction={onAction}
+          />
+        ))}
+      </div>
+
+      <div className="backlog-detail-footer">
+        <div className="backlog-detail-info">
+          <span>
+            {lesson.missingActions.length > 0
+              ? `${lesson.missingActions.length} step${
+                  lesson.missingActions.length === 1
+                    ? ""
+                    : "s"
+                } remaining`
+              : "All learning stages completed"}
+          </span>
+
+          {lesson.lastHistoryDate && (
+            <span>
+              Last activity{" "}
+              {new Date(
+                lesson.lastHistoryDate,
+              ).toLocaleDateString(
+                "en-GB",
+              )}
+            </span>
+          )}
+        </div>
+
+        {lesson.state === "complete" && (
+          <div className="backlog-mastered-note">
+            <Check size={14} />
+            <span>Mastered</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LessonRow({
+  lesson,
+  onAction,
+}) {
+  const [expanded, setExpanded] =
+    useState(false);
+
+  const StateIcon = getStateIcon(
+    lesson.state,
+  );
+
+  const isComplete =
+    lesson.state === "complete";
+
   return (
     <article
       className={`backlog-lesson ${
-        stateClass[lesson.state] || ""
-      }${expanded ? " is-expanded" : ""}`}
+        getStateClass(lesson.state)
+      }${
+        expanded
+          ? " is-expanded"
+          : ""
+      }${
+        isComplete
+          ? " is-mastered"
+          : ""
+      }`}
     >
       <button
         type="button"
         className="backlog-lesson-main"
         onClick={() =>
-          setExpanded((value) => !value)
+          setExpanded(
+            (value) => !value,
+          )
         }
         aria-expanded={expanded}
       >
-        <span className="backlog-state-icon">
-          <StateIcon size={17} />
+        <span
+          className={`backlog-lesson-state ${
+            isComplete
+              ? "is-complete"
+              : ""
+          }`}
+        >
+          {isComplete ? (
+            <Check size={16} />
+          ) : (
+            <StateIcon size={16} />
+          )}
         </span>
 
         <span className="backlog-lesson-copy">
-          <strong>{lesson.title}</strong>
+          <span className="backlog-lesson-title-row">
+            <strong>
+              {lesson.title}
+            </strong>
 
-          {pathLabel && (
+            {isComplete && (
+              <span className="backlog-complete-mark">
+                <Check size={12} />
+                Mastered
+              </span>
+            )}
+          </span>
+
+          {lesson.path?.length > 0 && (
             <span className="backlog-path">
-              {pathLabel}
+              {getPathLabel(
+                lesson.path,
+              )}
             </span>
           )}
 
-          <span className="backlog-state-label">
+          <span className="backlog-lesson-state-label">
             {lesson.stateLabel}
           </span>
         </span>
 
-        <span className="backlog-progress">
+        <span className="backlog-lesson-progress">
           <span className="backlog-progress-track">
             <span
               className="backlog-progress-fill"
@@ -179,241 +542,126 @@ function LessonCard({
             />
           </span>
 
-          <strong>{lesson.progress}%</strong>
+          <span>
+            {lesson.progress}%
+          </span>
         </span>
 
-        <span className="backlog-progress-count">
-          {completedCount}/4
-        </span>
-
-        <span className="backlog-chevron">
+        <span className="backlog-lesson-chevron">
           {expanded ? (
-            <ChevronDown size={18} />
+            <ChevronDown size={17} />
           ) : (
-            <ChevronRight size={18} />
+            <ChevronRight size={17} />
           )}
         </span>
       </button>
 
       {expanded && (
-        <div className="backlog-lesson-details">
-          <div className="backlog-detail-top">
-            <div>
-              <span className="backlog-detail-eyebrow">
-                Lesson progress
-              </span>
-
-              <strong>
-                {completedCount} of 4 stages completed
-              </strong>
-            </div>
-
-            <span
-              className={`backlog-detail-state ${
-                stateClass[lesson.state] || ""
-              }`}
-            >
-              {lesson.stateLabel}
-            </span>
-          </div>
-
-          <div className="backlog-detail-progress">
-            <div className="backlog-detail-progress-track">
-              <div
-                className="backlog-detail-progress-fill"
-                style={{
-                  width: `${lesson.progress}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="backlog-action-heading">
-            <div>
-              <span className="backlog-detail-eyebrow">
-                Learning stages
-              </span>
-
-              <strong>
-                Tap any stage to update it
-              </strong>
-            </div>
-          </div>
-
-          <LessonActions
+        <div className="backlog-details-shell">
+          <LessonDetails
             lesson={lesson}
             onAction={onAction}
           />
-
-          <div className="backlog-status-grid">
-            <div
-              className={`backlog-status-item ${
-                lesson.studied
-                  ? "is-complete"
-                  : ""
-              }`}
-            >
-              <span>
-                {lesson.studied ? (
-                  <Check size={14} />
-                ) : (
-                  <Circle size={14} />
-                )}
-              </span>
-              <div>
-                <strong>Study</strong>
-                <small>
-                  {lesson.studied
-                    ? "Completed"
-                    : "Not completed"}
-                </small>
-              </div>
-            </div>
-
-            <div
-              className={`backlog-status-item ${
-                lesson.practiced
-                  ? "is-complete"
-                  : ""
-              }`}
-            >
-              <span>
-                {lesson.practiced ? (
-                  <Check size={14} />
-                ) : (
-                  <Circle size={14} />
-                )}
-              </span>
-              <div>
-                <strong>Practice</strong>
-                <small>
-                  {lesson.practiced
-                    ? "Completed"
-                    : "Not completed"}
-                </small>
-              </div>
-            </div>
-
-            <div
-              className={`backlog-status-item ${
-                lesson.reviewed
-                  ? "is-complete"
-                  : ""
-              }`}
-            >
-              <span>
-                {lesson.reviewed ? (
-                  <Check size={14} />
-                ) : (
-                  <Circle size={14} />
-                )}
-              </span>
-              <div>
-                <strong>Review</strong>
-                <small>
-                  {lesson.reviewed
-                    ? "Completed"
-                    : "Not completed"}
-                </small>
-              </div>
-            </div>
-
-            <div
-              className={`backlog-status-item ${
-                lesson.mastered
-                  ? "is-complete"
-                  : ""
-              }`}
-            >
-              <span>
-                {lesson.mastered ? (
-                  <Check size={14} />
-                ) : (
-                  <Circle size={14} />
-                )}
-              </span>
-              <div>
-                <strong>Master</strong>
-                <small>
-                  {lesson.mastered
-                    ? "Completed"
-                    : "Not completed"}
-                </small>
-              </div>
-            </div>
-          </div>
-
-          {lesson.lastHistoryDate && (
-            <div className="backlog-last-update">
-              <Clock3 size={14} />
-              <span>
-                Last activity:{" "}
-                {new Date(
-                  lesson.lastHistoryDate,
-                ).toLocaleDateString("en-GB")}
-              </span>
-            </div>
-          )}
         </div>
       )}
     </article>
   );
 }
 
-function SubjectSection({
+function SubjectCard({
   subject,
   lessons,
+  open,
+  onToggle,
   onAction,
 }) {
-  const [open, setOpen] =
-    useState(true);
+  const taughtCount =
+    lessons.length;
+
+  const masteredCount =
+    lessons.filter(
+      (lesson) =>
+        lesson.state === "complete",
+    ).length;
 
   const averageProgress =
-    lessons.length > 0
+    taughtCount > 0
       ? Math.round(
           lessons.reduce(
             (sum, lesson) =>
               sum + lesson.progress,
             0,
-          ) / lessons.length,
+          ) / taughtCount,
         )
       : 0;
 
+  const activeCount =
+    lessons.filter(
+      (lesson) =>
+        lesson.state !==
+        "complete",
+    ).length;
+
   return (
-    <section className="backlog-subject">
+    <section
+      className={`backlog-subject-card card${
+        open
+          ? " is-open"
+          : ""
+      }`}
+    >
       <button
         type="button"
-        className="backlog-subject-header"
-        onClick={() =>
-          setOpen((value) => !value)
-        }
+        className="backlog-subject-trigger"
+        onClick={onToggle}
         aria-expanded={open}
       >
+        <span
+          className="backlog-subject-accent"
+          style={{
+            background:
+              subject.color ||
+              "currentColor",
+          }}
+        />
+
         <span className="backlog-subject-icon">
           <BookOpen size={18} />
         </span>
 
-        <span className="backlog-subject-title">
-          <strong>{subject.name}</strong>
+        <span className="backlog-subject-main">
+          <span className="backlog-subject-name">
+            {subject.name}
+          </span>
 
-          <span>
-            {lessons.length}{" "}
-            {lessons.length === 1
+          <span className="backlog-subject-meta">
+            {taughtCount}{" "}
+            {taughtCount === 1
               ? "lesson"
-              : "lessons"}{" "}
-            need attention
+              : "lessons"}
+            <span>•</span>
+            {activeCount} active
+            {masteredCount > 0 && (
+              <>
+                <span>•</span>
+                {masteredCount} mastered
+              </>
+            )}
           </span>
         </span>
 
         <span className="backlog-subject-progress">
-          <span>
-            {averageProgress}% avg.
+          <span className="backlog-subject-progress-label">
+            {averageProgress}%
           </span>
 
           <span className="backlog-subject-progress-track">
             <span
               style={{
                 width: `${averageProgress}%`,
+                background:
+                  subject.color ||
+                  "currentColor",
               }}
             />
           </span>
@@ -429,95 +677,312 @@ function SubjectSection({
       </button>
 
       {open && (
-        <div className="backlog-lessons">
-          {lessons.map((lesson) => (
-            <LessonCard
-              key={lesson.id}
-              lesson={lesson}
-              onAction={onAction}
-            />
-          ))}
+        <div className="backlog-subject-content">
+          <div className="backlog-subject-summary">
+            <span>
+              {activeCount > 0
+                ? `${activeCount} lesson${
+                    activeCount === 1
+                      ? ""
+                      : "s"
+                  } still need attention`
+                : "Everything is mastered"}
+            </span>
+
+            <span>
+              {averageProgress}% average progress
+            </span>
+          </div>
+
+          <div className="backlog-lessons">
+            {lessons.map(
+              (lesson) => (
+                <LessonRow
+                  key={lesson.id}
+                  lesson={lesson}
+                  onAction={onAction}
+                />
+              ),
+            )}
+          </div>
         </div>
       )}
     </section>
   );
 }
 
-const SummaryCard = ({
-  icon,
-  label,
-  value,
-  description,
-  className = "",
-}) => {
-  const Icon = icon;
-
+function EmptyBacklog({
+  hasTaughtLessons,
+  onResetFilters,
+}) {
   return (
-    <div
-      className={`backlog-summary-card ${className}`}
-    >
-      <div className="backlog-summary-icon">
-        <Icon size={18} />
+    <section className="card backlog-empty">
+      <div className="backlog-empty-icon">
+        <Check size={25} />
       </div>
 
-      <div className="backlog-summary-content">
-        <span className="backlog-summary-label">
-          {label}
-        </span>
+      <div>
+        <h2>
+          {hasTaughtLessons
+            ? "Everything is on track"
+            : "No taught lessons yet"}
+        </h2>
 
-        <strong>{value}</strong>
+        <p>
+          {hasTaughtLessons
+            ? "There are no lessons matching the current filters."
+            : "Mark lessons as taught from Subjects and they will appear here automatically."}
+        </p>
 
-        <span className="backlog-summary-description">
-          {description}
-        </span>
+        {hasTaughtLessons && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={
+              onResetFilters
+            }
+          >
+            Clear filters
+          </button>
+        )}
       </div>
-    </div>
+    </section>
   );
-};
+}
 
 export default function StudyBacklog({
   data,
   app,
   notify,
 }) {
-  const [
-    subjectFilter,
-    setSubjectFilter,
-  ] = useState("all");
+  const [selectedSubjectId, setSelectedSubjectId] =
+    useState("all");
 
-  const [
-    stateFilter,
-    setStateFilter,
-  ] = useState("all");
+  const [stateFilter, setStateFilter] =
+    useState("active");
 
   const [sort, setSort] =
     useState("priority");
 
-  const subjects = data.subjects;
+  const subjects =
+    Array.isArray(data?.subjects)
+      ? data.subjects
+      : [];
+
+  const backlogById = useMemo(() => {
+    const map = new Map();
+
+    (app.backlog || []).forEach(
+      (item) => {
+        map.set(item.id, item);
+      },
+    );
+
+    return map;
+  }, [app.backlog]);
+
+  const allTaughtLessons =
+    useMemo(() => {
+      const result = [];
+
+      const curriculumList =
+        Array.isArray(
+          data?.curriculum,
+        )
+          ? data.curriculum
+          : [];
+
+      curriculumList.forEach(
+        (subjectCurriculum) => {
+          if (
+            !subjectCurriculum ||
+            typeof subjectCurriculum !==
+              "object"
+          ) {
+            return;
+          }
+
+          const lessons =
+            getCurriculumLessons(
+              subjectCurriculum,
+            );
+
+          lessons.forEach(
+            (lesson) => {
+              if (!lesson?.taught) {
+                return;
+              }
+
+              result.push(
+                normalizeLesson({
+                  lesson,
+                  subjectId:
+                    subjectCurriculum.subjectId,
+                  curriculumId:
+                    subjectCurriculum.id,
+                  backlogItem:
+                    backlogById.get(
+                      lesson.id,
+                    ),
+                }),
+              );
+            },
+          );
+        },
+      );
+
+      return result;
+    }, [
+      data?.curriculum,
+      backlogById,
+    ]);
+
+  const subjectStats =
+    useMemo(() => {
+      const map = new Map();
+
+      allTaughtLessons.forEach(
+        (lesson) => {
+          const current =
+            map.get(
+              lesson.subjectId,
+            ) || {
+              total: 0,
+              active: 0,
+              mastered: 0,
+              progress: 0,
+            };
+
+          current.total += 1;
+
+          if (
+            lesson.state ===
+            "complete"
+          ) {
+            current.mastered += 1;
+          } else {
+            current.active += 1;
+          }
+
+          current.progress +=
+            lesson.progress;
+
+          map.set(
+            lesson.subjectId,
+            current,
+          );
+        },
+      );
+
+      map.forEach(
+        (value) => {
+          value.averageProgress =
+            value.total
+              ? Math.round(
+                  value.progress /
+                    value.total,
+                )
+              : 0;
+        },
+      );
+
+      return map;
+    }, [allTaughtLessons]);
 
   const filteredLessons =
     useMemo(() => {
       let items = [
-        ...app.backlog,
+        ...allTaughtLessons,
       ];
 
-      if (subjectFilter !== "all") {
-        items = items.filter(
-          (lesson) =>
-            lesson.subjectId ===
-            subjectFilter,
-        );
+      if (
+        selectedSubjectId !==
+        "all"
+      ) {
+        items =
+          items.filter(
+            (lesson) =>
+              lesson.subjectId ===
+              selectedSubjectId,
+          );
       }
 
-      if (stateFilter !== "all") {
-        items = items.filter(
-          (lesson) =>
-            lesson.state ===
-            stateFilter,
-        );
+      if (
+        stateFilter ===
+        "active"
+      ) {
+        items =
+          items.filter(
+            (lesson) =>
+              lesson.state !==
+              "complete",
+          );
       }
 
-      if (sort === "progress") {
+      if (
+        stateFilter ===
+        "severe"
+      ) {
+        items =
+          items.filter(
+            (lesson) =>
+              lesson.state ===
+              "severe",
+          );
+      }
+
+      if (
+        stateFilter ===
+        "medium"
+      ) {
+        items =
+          items.filter(
+            (lesson) =>
+              lesson.state ===
+              "medium",
+          );
+      }
+
+      if (
+        stateFilter ===
+        "review"
+      ) {
+        items =
+          items.filter(
+            (lesson) =>
+              lesson.state ===
+              "review",
+          );
+      }
+
+      if (
+        stateFilter ===
+        "mastery"
+      ) {
+        items =
+          items.filter(
+            (lesson) =>
+              lesson.state ===
+              "mastery",
+          );
+      }
+
+      if (
+        stateFilter ===
+        "complete"
+      ) {
+        items =
+          items.filter(
+            (lesson) =>
+              lesson.state ===
+              "complete",
+          );
+      }
+
+      if (
+        sort ===
+        "progress"
+      ) {
         items.sort(
           (a, b) =>
             a.progress -
@@ -525,81 +990,149 @@ export default function StudyBacklog({
         );
       }
 
-      if (sort === "title") {
-        items.sort((a, b) =>
-          a.title.localeCompare(
-            b.title,
-            "en",
-          ),
+      if (
+        sort ===
+        "title"
+      ) {
+        items.sort(
+          (a, b) =>
+            a.title.localeCompare(
+              b.title,
+              "en",
+            ),
         );
       }
 
-      if (sort === "priority") {
+      if (
+        sort ===
+        "priority"
+      ) {
         items.sort(
           (a, b) =>
-            b.score - a.score,
+            b.score -
+            a.score,
         );
       }
 
       return items;
     }, [
-      app.backlog,
-      subjectFilter,
+      allTaughtLessons,
+      selectedSubjectId,
       stateFilter,
       sort,
     ]);
 
-  const grouped = useMemo(() => {
-    const map = new Map();
+  const groupedSubjects =
+    useMemo(() => {
+      const map = new Map();
 
-    filteredLessons.forEach(
-      (lesson) => {
-        if (
-          !map.has(
-            lesson.subjectId,
-          )
-        ) {
-          map.set(
-            lesson.subjectId,
-            [],
-          );
-        }
+      filteredLessons.forEach(
+        (lesson) => {
+          if (
+            !map.has(
+              lesson.subjectId,
+            )
+          ) {
+            map.set(
+              lesson.subjectId,
+              [],
+            );
+          }
 
-        map
-          .get(lesson.subjectId)
-          .push(lesson);
-      },
-    );
-
-    return Array.from(
-      map.entries(),
-    )
-      .map(
-        ([
-          subjectId,
-          lessons,
-        ]) => ({
-          subject:
-            subjects.find(
-              (subject) =>
-                subject.id ===
-                subjectId,
-            ) || {
-              id: subjectId,
-              name: "Unknown subject",
-            },
-          lessons,
-        }),
-      )
-      .filter(
-        (group) =>
-          group.lessons.length >
-          0,
+          map
+            .get(
+              lesson.subjectId,
+            )
+            .push(lesson);
+        },
       );
-  }, [
-    filteredLessons,
-    subjects,
-  ]);
+
+      return subjects
+        .map((subject) => ({
+          subject,
+          lessons:
+            map.get(
+              subject.id,
+            ) || [],
+        }))
+        .filter(
+          (group) =>
+            group.lessons
+              .length > 0,
+        );
+    }, [
+      filteredLessons,
+      subjects,
+    ]);
+
+  const summary = useMemo(
+    () => {
+      const active =
+        allTaughtLessons.filter(
+          (lesson) =>
+            lesson.state !==
+            "complete",
+        );
+
+      return {
+        total:
+          active.length,
+
+        severe:
+          active.filter(
+            (lesson) =>
+              lesson.state ===
+              "severe",
+          ).length,
+
+        medium:
+          active.filter(
+            (lesson) =>
+              lesson.state ===
+              "medium",
+          ).length,
+
+        review:
+          active.filter(
+            (lesson) =>
+              lesson.state ===
+              "review",
+          ).length,
+
+        mastery:
+          active.filter(
+            (lesson) =>
+              lesson.state ===
+              "mastery",
+          ).length,
+
+        mastered:
+          allTaughtLessons.filter(
+            (lesson) =>
+              lesson.state ===
+              "complete",
+          ).length,
+      };
+    },
+    [allTaughtLessons],
+  );
+
+  const bestNextLesson =
+    useMemo(() => {
+      const active =
+        allTaughtLessons.filter(
+          (lesson) =>
+            lesson.state !==
+            "complete",
+        );
+
+      active.sort(
+        (a, b) =>
+          b.score - a.score,
+      );
+
+      return active[0] || null;
+    }, [allTaughtLessons]);
 
   const handleAction = (
     lesson,
@@ -612,11 +1145,12 @@ export default function StudyBacklog({
           lesson.subjectId,
       );
 
+    const field =
+      actionField[action];
+
     const wasCompleted =
       Boolean(
-        lesson[
-          actionField[action]
-        ],
+        lesson[field],
       );
 
     app.updateCurriculumLesson(
@@ -640,274 +1174,230 @@ export default function StudyBacklog({
     );
   };
 
-  const summary =
-    app.backlogSummary;
+  const handleStartNext =
+    () => {
+      if (!bestNextLesson) {
+        return;
+      }
 
-  const hasFilters =
-    subjectFilter !== "all" ||
-    stateFilter !== "all";
+      const nextAction =
+        bestNextLesson.nextAction;
 
-  const clearFilters = () => {
-    setSubjectFilter("all");
-    setStateFilter("all");
+      if (!nextAction) {
+        return;
+      }
+
+      handleAction(
+        bestNextLesson,
+        nextAction,
+      );
+    };
+
+  const resetFilters = () => {
+    setSelectedSubjectId(
+      "all",
+    );
+
+    setStateFilter("active");
+
     setSort("priority");
   };
+
+  const activeSubject =
+    selectedSubjectId ===
+    "all"
+      ? null
+      : subjects.find(
+          (subject) =>
+            subject.id ===
+            selectedSubjectId,
+        );
+
+  const visibleSubjectCount =
+    groupedSubjects.length;
 
   return (
     <div className="view-stack backlog-page">
       <style>{`
         .backlog-page {
-          --backlog-border: rgba(148, 163, 184, 0.18);
-          --backlog-muted: #64748b;
-          --backlog-soft: rgba(148, 163, 184, 0.08);
-          gap: 20px;
+          --backlog-transition: 220ms cubic-bezier(.2,.8,.2,1);
         }
 
         .backlog-page .page-heading {
-          position: relative;
-          overflow: hidden;
-          padding: 26px;
-          border-radius: 22px;
-          border: 1px solid var(--backlog-border);
-          background:
-            linear-gradient(
-              135deg,
-              rgba(99, 102, 241, 0.08),
-              transparent 55%
-            ),
-            var(--card-bg, var(--bg-card, #fff));
-        }
-
-        .backlog-page .page-heading::after {
-          content: "";
-          position: absolute;
-          width: 180px;
-          height: 180px;
-          right: -70px;
-          top: -90px;
-          border-radius: 999px;
-          background: rgba(99, 102, 241, 0.08);
-          pointer-events: none;
-        }
-
-        .backlog-page .page-heading h1 {
-          margin: 5px 0 7px;
-          letter-spacing: -0.03em;
-        }
-
-        .backlog-page .page-heading p {
-          max-width: 680px;
-          margin: 0;
-          color: var(--backlog-muted);
-          line-height: 1.6;
+          margin-bottom: 4px;
         }
 
         .backlog-page .page-heading-icon {
-          position: relative;
-          z-index: 1;
-          display: grid;
-          place-items: center;
-          width: 48px;
-          height: 48px;
-          border-radius: 15px;
-          background: rgba(99, 102, 241, 0.11);
+          transition:
+            transform var(--backlog-transition),
+            box-shadow var(--backlog-transition);
+        }
+
+        .backlog-page .page-heading-icon:hover {
+          transform: translateY(-2px) rotate(-3deg);
         }
 
         .backlog-summary-grid {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 14px;
+          gap: 10px;
         }
 
         .backlog-summary-card {
           position: relative;
+          overflow: hidden;
+          min-height: 112px;
           display: flex;
-          gap: 14px;
-          min-width: 0;
-          padding: 19px;
-          border: 1px solid var(--backlog-border);
-          border-radius: 18px;
-          background: var(--card-bg, var(--bg-card, #fff));
-          box-shadow: 0 7px 24px rgba(15, 23, 42, 0.035);
+          flex-direction: column;
+          justify-content: space-between;
           transition:
-            transform 180ms ease,
-            border-color 180ms ease,
-            box-shadow 180ms ease;
+            transform var(--backlog-transition),
+            border-color var(--backlog-transition),
+            box-shadow var(--backlog-transition);
         }
 
         .backlog-summary-card:hover {
           transform: translateY(-2px);
-          border-color: rgba(99, 102, 241, 0.25);
-          box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
         }
 
-        .backlog-summary-icon {
-          flex: 0 0 auto;
-          display: grid;
-          place-items: center;
-          width: 39px;
-          height: 39px;
-          border-radius: 12px;
-          background: var(--backlog-soft);
-        }
-
-        .backlog-summary-content {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
+        .backlog-summary-card::after {
+          content: "";
+          position: absolute;
+          inset: auto -25px -35px auto;
+          width: 90px;
+          height: 90px;
+          border-radius: 50%;
+          background: currentColor;
+          opacity: .035;
+          pointer-events: none;
         }
 
         .backlog-summary-label {
-          font-size: 12px;
-          font-weight: 700;
-          color: var(--backlog-muted);
-        }
-
-        .backlog-summary-content strong {
-          margin-top: 2px;
-          font-size: 27px;
-          line-height: 1.1;
-          letter-spacing: -0.04em;
-        }
-
-        .backlog-summary-description {
-          margin-top: 5px;
-          color: var(--backlog-muted);
           font-size: 11px;
-          line-height: 1.35;
+          font-weight: 700;
+          letter-spacing: .04em;
+          text-transform: uppercase;
+          opacity: .62;
         }
 
-        .backlog-summary-card.is-severe
-          .backlog-summary-icon {
-          background: rgba(239, 68, 68, 0.1);
+        .backlog-summary-card strong {
+          font-size: 28px;
+          line-height: 1;
+          letter-spacing: -.04em;
         }
 
-        .backlog-summary-card.is-practice
-          .backlog-summary-icon {
-          background: rgba(245, 158, 11, 0.11);
-        }
-
-        .backlog-summary-card.is-review
-          .backlog-summary-icon {
-          background: rgba(59, 130, 246, 0.11);
-        }
-
-        .backlog-summary-card.is-mastery
-          .backlog-summary-icon {
-          background: rgba(168, 85, 247, 0.11);
+        .backlog-summary-card > span:last-child {
+          font-size: 11px;
+          opacity: .55;
         }
 
         .backlog-next {
-          position: relative;
-          display: flex;
+          display: grid;
+          grid-template-columns: auto 1fr auto;
           align-items: center;
-          gap: 16px;
-          padding: 18px 20px;
-          overflow: hidden;
-          border: 1px solid rgba(99, 102, 241, 0.2);
-          border-radius: 19px;
-          background:
-            linear-gradient(
-              120deg,
-              rgba(99, 102, 241, 0.1),
-              rgba(99, 102, 241, 0.025)
-            ),
-            var(--card-bg, var(--bg-card, #fff));
+          gap: 13px;
+          transition:
+            transform var(--backlog-transition),
+            box-shadow var(--backlog-transition);
+        }
+
+        .backlog-next:hover {
+          transform: translateY(-1px);
         }
 
         .backlog-next-icon {
-          flex: 0 0 auto;
+          width: 38px;
+          height: 38px;
           display: grid;
           place-items: center;
-          width: 42px;
-          height: 42px;
-          border-radius: 13px;
-          background: rgba(99, 102, 241, 0.12);
+          border-radius: 12px;
+          background: color-mix(in srgb, currentColor 8%, transparent);
         }
 
         .backlog-next-copy {
-          min-width: 0;
-          flex: 1;
           display: flex;
           flex-direction: column;
+          gap: 3px;
+          min-width: 0;
         }
 
         .backlog-next-copy strong {
-          margin-top: 3px;
-          font-size: 16px;
-          white-space: nowrap;
+          font-size: 14px;
           overflow: hidden;
           text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .backlog-next-copy > span:last-child {
-          margin-top: 2px;
-          color: var(--backlog-muted);
-          font-size: 12px;
+          font-size: 11px;
+          opacity: .58;
         }
 
         .backlog-toolbar {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 12px;
-          padding: 15px;
-          border: 1px solid var(--backlog-border);
-          border-radius: 18px;
-          background: var(--card-bg, var(--bg-card, #fff));
+          gap: 10px;
         }
 
         .backlog-filter {
-          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
         }
 
         .backlog-filter label {
-          display: block;
-          margin: 0 0 6px 2px;
-          color: var(--backlog-muted);
-          font-size: 11px;
+          font-size: 10px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.05em;
+          letter-spacing: .05em;
+          opacity: .55;
         }
 
         .backlog-filter select {
           width: 100%;
-          min-height: 40px;
-          border-radius: 11px;
+          min-height: 38px;
+          border-radius: 10px;
+          transition:
+            border-color var(--backlog-transition),
+            box-shadow var(--backlog-transition);
+        }
+
+        .backlog-filter select:focus {
+          outline: none;
         }
 
         .backlog-subjects {
           display: flex;
           flex-direction: column;
-          gap: 14px;
+          gap: 10px;
         }
 
-        .backlog-subject {
+        .backlog-subject-card {
           overflow: hidden;
-          border: 1px solid var(--backlog-border);
-          border-radius: 19px;
-          background: var(--card-bg, var(--bg-card, #fff));
-          box-shadow: 0 7px 24px rgba(15, 23, 42, 0.035);
-          animation: backlogSectionIn 280ms ease both;
+          padding: 0 !important;
+          transition:
+            border-color var(--backlog-transition),
+            box-shadow var(--backlog-transition),
+            transform var(--backlog-transition);
         }
 
-        @keyframes backlogSectionIn {
-          from {
-            opacity: 0;
-            transform: translateY(7px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+        .backlog-subject-card:hover {
+          transform: translateY(-1px);
         }
 
-        .backlog-subject-header {
+        .backlog-subject-card.is-open {
+          box-shadow: 0 12px 35px rgba(0,0,0,.045);
+        }
+
+        .backlog-subject-trigger {
+          position: relative;
           width: 100%;
-          display: flex;
+          display: grid;
+          grid-template-columns: 4px 38px minmax(0, 1fr) 130px 24px;
           align-items: center;
           gap: 12px;
-          padding: 15px 17px;
+          min-height: 76px;
+          padding: 12px 16px 12px 0;
           border: 0;
           background: transparent;
           color: inherit;
@@ -915,45 +1405,62 @@ export default function StudyBacklog({
           cursor: pointer;
         }
 
-        .backlog-subject-header:hover {
-          background: var(--backlog-soft);
+        .backlog-subject-trigger:hover {
+          background: color-mix(in srgb, currentColor 2.5%, transparent);
+        }
+
+        .backlog-subject-accent {
+          align-self: stretch;
+          min-height: 48px;
+          border-radius: 0 5px 5px 0;
+          opacity: .75;
         }
 
         .backlog-subject-icon {
-          flex: 0 0 auto;
-          display: grid;
-          place-items: center;
           width: 38px;
           height: 38px;
+          display: grid;
+          place-items: center;
           border-radius: 11px;
-          background: rgba(99, 102, 241, 0.1);
+          background: color-mix(in srgb, currentColor 7%, transparent);
+          opacity: .82;
         }
 
-        .backlog-subject-title {
+        .backlog-subject-main {
           min-width: 0;
-          flex: 1;
           display: flex;
           flex-direction: column;
+          gap: 4px;
         }
 
-        .backlog-subject-title strong {
+        .backlog-subject-name {
           font-size: 14px;
+          font-weight: 750;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
-        .backlog-subject-title span {
-          margin-top: 2px;
-          color: var(--backlog-muted);
-          font-size: 11px;
+        .backlog-subject-meta {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 10px;
+          opacity: .53;
         }
 
         .backlog-subject-progress {
           display: flex;
           align-items: center;
-          gap: 9px;
-          width: 125px;
-          color: var(--backlog-muted);
+          gap: 8px;
+        }
+
+        .backlog-subject-progress-label {
+          width: 32px;
           font-size: 10px;
           font-weight: 700;
+          text-align: right;
+          opacity: .68;
         }
 
         .backlog-subject-progress-track {
@@ -961,60 +1468,98 @@ export default function StudyBacklog({
           height: 5px;
           overflow: hidden;
           border-radius: 999px;
-          background: var(--backlog-soft);
+          background: color-mix(in srgb, currentColor 8%, transparent);
         }
 
         .backlog-subject-progress-track span {
           display: block;
           height: 100%;
           border-radius: inherit;
-          background: currentColor;
-          opacity: 0.75;
+          transition: width 500ms cubic-bezier(.2,.8,.2,1);
         }
 
         .backlog-subject-chevron {
-          flex: 0 0 auto;
           display: grid;
           place-items: center;
-          color: var(--backlog-muted);
+          opacity: .5;
+          transition:
+            transform var(--backlog-transition),
+            opacity var(--backlog-transition);
+        }
+
+        .backlog-subject-trigger:hover .backlog-subject-chevron {
+          opacity: .9;
+        }
+
+        .backlog-subject-content {
+          padding: 0 14px 14px;
+          animation: backlogReveal 220ms ease both;
+        }
+
+        @keyframes backlogReveal {
+          from {
+            opacity: 0;
+            transform: translateY(-5px);
+          }
+
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .backlog-subject-summary {
+          display: flex;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 0 4px 9px;
+          font-size: 10px;
+          opacity: .52;
         }
 
         .backlog-lessons {
           display: flex;
           flex-direction: column;
-          gap: 8px;
-          padding: 0 10px 10px;
+          gap: 6px;
         }
 
         .backlog-lesson {
           overflow: hidden;
-          border: 1px solid var(--backlog-border);
-          border-radius: 14px;
-          background: var(--card-bg, var(--bg-card, #fff));
+          border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+          border-radius: 12px;
+          background: color-mix(in srgb, currentColor 1.8%, transparent);
           transition:
-            border-color 180ms ease,
-            box-shadow 180ms ease,
-            transform 180ms ease;
+            border-color var(--backlog-transition),
+            background var(--backlog-transition),
+            box-shadow var(--backlog-transition),
+            transform var(--backlog-transition);
         }
 
         .backlog-lesson:hover {
-          border-color: rgba(99, 102, 241, 0.2);
-          box-shadow: 0 5px 18px rgba(15, 23, 42, 0.045);
+          transform: translateY(-1px);
+          border-color: color-mix(in srgb, currentColor 14%, transparent);
         }
 
         .backlog-lesson.is-expanded {
-          border-color: rgba(99, 102, 241, 0.28);
-          box-shadow: 0 9px 26px rgba(15, 23, 42, 0.065);
+          border-color: color-mix(in srgb, currentColor 17%, transparent);
+          box-shadow: 0 8px 24px rgba(0,0,0,.035);
+        }
+
+        .backlog-lesson.is-mastered {
+          opacity: .72;
+        }
+
+        .backlog-lesson.is-mastered:hover {
+          opacity: .92;
         }
 
         .backlog-lesson-main {
           width: 100%;
-          min-width: 0;
           display: grid;
-          grid-template-columns: 30px minmax(0, 1fr) 125px 35px 25px;
+          grid-template-columns: 32px minmax(0, 1fr) 110px 20px;
           align-items: center;
           gap: 10px;
-          padding: 12px 13px;
+          padding: 11px 12px;
           border: 0;
           background: transparent;
           color: inherit;
@@ -1022,59 +1567,93 @@ export default function StudyBacklog({
           cursor: pointer;
         }
 
-        .backlog-state-icon {
-          display: grid;
-          place-items: center;
+        .backlog-lesson-state {
           width: 30px;
           height: 30px;
+          display: grid;
+          place-items: center;
           border-radius: 9px;
-          background: var(--backlog-soft);
+          background: color-mix(in srgb, currentColor 7%, transparent);
+          opacity: .62;
+          transition:
+            transform var(--backlog-transition),
+            opacity var(--backlog-transition);
+        }
+
+        .backlog-lesson-state.is-complete {
+          opacity: .95;
+          background: color-mix(in srgb, currentColor 10%, transparent);
+        }
+
+        .backlog-lesson:hover .backlog-lesson-state {
+          transform: scale(1.04);
+          opacity: .9;
         }
 
         .backlog-lesson-copy {
           min-width: 0;
           display: flex;
           flex-direction: column;
+          gap: 3px;
         }
 
-        .backlog-lesson-copy strong {
-          overflow: hidden;
-          white-space: nowrap;
-          text-overflow: ellipsis;
-          font-size: 13px;
-        }
-
-        .backlog-path {
-          margin-top: 2px;
-          overflow: hidden;
-          color: var(--backlog-muted);
-          font-size: 10px;
-          white-space: nowrap;
-          text-overflow: ellipsis;
-        }
-
-        .backlog-state-label {
-          margin-top: 4px;
-          font-size: 10px;
-          font-weight: 700;
-          color: var(--backlog-muted);
-        }
-
-        .backlog-progress {
+        .backlog-lesson-title-row {
           min-width: 0;
           display: flex;
           align-items: center;
-          gap: 8px;
-          color: var(--backlog-muted);
-          font-size: 10px;
+          gap: 7px;
+        }
+
+        .backlog-lesson-title-row strong {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font-size: 12px;
+        }
+
+        .backlog-complete-mark {
+          flex: 0 0 auto;
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          padding: 2px 6px;
+          border-radius: 999px;
+          font-size: 8px;
+          font-weight: 700;
+          opacity: .72;
+          background: color-mix(in srgb, currentColor 7%, transparent);
+        }
+
+        .backlog-path {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font-size: 9px;
+          opacity: .43;
+        }
+
+        .backlog-lesson-state-label {
+          width: fit-content;
+          font-size: 9px;
+          opacity: .56;
+        }
+
+        .backlog-lesson-progress {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 9px;
+          opacity: .63;
         }
 
         .backlog-progress-track {
           flex: 1;
-          height: 6px;
+          min-width: 38px;
+          height: 5px;
           overflow: hidden;
           border-radius: 999px;
-          background: var(--backlog-soft);
+          background: color-mix(in srgb, currentColor 8%, transparent);
         }
 
         .backlog-progress-fill {
@@ -1082,43 +1661,41 @@ export default function StudyBacklog({
           height: 100%;
           border-radius: inherit;
           background: currentColor;
-          opacity: 0.85;
+          transition: width 450ms cubic-bezier(.2,.8,.2,1);
         }
 
-        .backlog-progress strong {
-          min-width: 31px;
-          text-align: right;
-          font-size: 10px;
-        }
-
-        .backlog-progress-count {
-          color: var(--backlog-muted);
-          font-size: 10px;
-          font-weight: 700;
-          text-align: center;
-        }
-
-        .backlog-chevron {
+        .backlog-lesson-chevron {
           display: grid;
           place-items: center;
-          color: var(--backlog-muted);
+          opacity: .42;
+          transition:
+            transform var(--backlog-transition),
+            opacity var(--backlog-transition);
         }
 
-        .backlog-lesson-details {
-          padding: 0 15px 15px;
-          border-top: 1px solid var(--backlog-border);
-          animation: backlogDetailsIn 180ms ease both;
+        .backlog-lesson:hover .backlog-lesson-chevron {
+          opacity: .9;
         }
 
-        @keyframes backlogDetailsIn {
+        .backlog-details-shell {
+          border-top: 1px solid color-mix(in srgb, currentColor 7%, transparent);
+          animation: backlogDetails 220ms ease both;
+        }
+
+        @keyframes backlogDetails {
           from {
             opacity: 0;
             transform: translateY(-4px);
           }
+
           to {
             opacity: 1;
             transform: translateY(0);
           }
+        }
+
+        .backlog-lesson-details {
+          padding: 13px;
         }
 
         .backlog-detail-top {
@@ -1126,220 +1703,181 @@ export default function StudyBacklog({
           align-items: center;
           justify-content: space-between;
           gap: 12px;
-          padding-top: 14px;
+          margin-bottom: 8px;
         }
 
-        .backlog-detail-top > div {
+        .backlog-detail-top > div:first-child {
           display: flex;
           flex-direction: column;
+          gap: 3px;
         }
 
         .backlog-detail-eyebrow {
-          color: var(--backlog-muted);
           font-size: 9px;
-          font-weight: 800;
           text-transform: uppercase;
-          letter-spacing: 0.07em;
+          letter-spacing: .05em;
+          opacity: .45;
         }
 
         .backlog-detail-top strong {
-          margin-top: 3px;
           font-size: 12px;
         }
 
-        .backlog-detail-state {
-          flex: 0 0 auto;
-          padding: 5px 9px;
-          border-radius: 999px;
-          background: var(--backlog-soft);
+        .backlog-detail-count {
+          display: grid;
+          place-items: center;
+          min-width: 30px;
+          height: 25px;
+          padding: 0 7px;
+          border-radius: 8px;
           font-size: 10px;
-          font-weight: 800;
+          font-weight: 700;
+          background: color-mix(in srgb, currentColor 7%, transparent);
         }
 
         .backlog-detail-progress {
-          margin-top: 12px;
-        }
-
-        .backlog-detail-progress-track {
-          height: 7px;
+          width: 100%;
+          height: 6px;
           overflow: hidden;
+          margin-bottom: 12px;
           border-radius: 999px;
-          background: var(--backlog-soft);
+          background: color-mix(in srgb, currentColor 8%, transparent);
         }
 
-        .backlog-detail-progress-fill {
+        .backlog-detail-progress span {
+          display: block;
           height: 100%;
           border-radius: inherit;
           background: currentColor;
-          opacity: 0.8;
+          transition: width 500ms cubic-bezier(.2,.8,.2,1);
         }
 
-        .backlog-action-heading {
-          display: flex;
-          justify-content: space-between;
-          margin-top: 17px;
-        }
-
-        .backlog-action-heading > div {
-          display: flex;
-          flex-direction: column;
-        }
-
-        .backlog-action-heading strong {
-          margin-top: 3px;
-          font-size: 12px;
-        }
-
-        .backlog-actions {
+        .backlog-stage-grid {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 8px;
-          margin-top: 10px;
+          gap: 7px;
         }
 
-        .backlog-action {
-          min-height: 39px;
-          display: flex;
+        .backlog-stage-button {
+          min-width: 0;
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr) auto;
           align-items: center;
-          justify-content: center;
           gap: 7px;
-          padding: 7px 9px;
-          border: 1px solid var(--backlog-border);
+          padding: 9px;
+          border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
           border-radius: 10px;
-          background: var(--backlog-soft);
+          background: transparent;
           color: inherit;
-          font-size: 10px;
-          font-weight: 800;
+          text-align: left;
           cursor: pointer;
           transition:
-            transform 150ms ease,
-            border-color 150ms ease,
-            background 150ms ease;
+            transform var(--backlog-transition),
+            border-color var(--backlog-transition),
+            background var(--backlog-transition),
+            box-shadow var(--backlog-transition);
         }
 
-        .backlog-action:hover {
+        .backlog-stage-button:hover {
           transform: translateY(-1px);
+          border-color: color-mix(in srgb, currentColor 17%, transparent);
+          background: color-mix(in srgb, currentColor 3%, transparent);
         }
 
-        .backlog-action-icon {
+        .backlog-stage-button.is-complete {
+          background: color-mix(in srgb, currentColor 5%, transparent);
+        }
+
+        .backlog-stage-icon {
+          width: 25px;
+          height: 25px;
           display: grid;
           place-items: center;
+          border-radius: 7px;
+          background: color-mix(in srgb, currentColor 7%, transparent);
+          opacity: .72;
         }
 
-        .backlog-action.is-complete {
-          border-color: currentColor;
-          background: transparent;
-        }
-
-        .backlog-action.study {
-          color: #6366f1;
-        }
-
-        .backlog-action.practice {
-          color: #d97706;
-        }
-
-        .backlog-action.review {
-          color: #2563eb;
-        }
-
-        .backlog-action.master {
-          color: #9333ea;
-        }
-
-        .backlog-status-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 8px;
-          margin-top: 12px;
-        }
-
-        .backlog-status-item {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 9px;
-          border-radius: 10px;
-          background: var(--backlog-soft);
-        }
-
-        .backlog-status-item > span {
-          display: grid;
-          place-items: center;
-          color: var(--backlog-muted);
-        }
-
-        .backlog-status-item.is-complete > span {
-          color: #16a34a;
-        }
-
-        .backlog-status-item div {
+        .backlog-stage-copy {
           min-width: 0;
           display: flex;
           flex-direction: column;
+          gap: 2px;
         }
 
-        .backlog-status-item strong {
+        .backlog-stage-copy strong {
           font-size: 10px;
         }
 
-        .backlog-status-item small {
-          margin-top: 1px;
-          color: var(--backlog-muted);
+        .backlog-stage-copy small {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
           font-size: 8px;
+          opacity: .48;
         }
 
-        .backlog-last-update {
+        .backlog-stage-check {
+          width: 16px;
+          height: 16px;
+          display: grid;
+          place-items: center;
+          opacity: .72;
+        }
+
+        .backlog-detail-footer {
           display: flex;
           align-items: center;
-          gap: 6px;
-          margin-top: 12px;
-          color: var(--backlog-muted);
-          font-size: 10px;
+          justify-content: space-between;
+          gap: 10px;
+          margin-top: 11px;
+        }
+
+        .backlog-detail-info {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px 14px;
+          font-size: 9px;
+          opacity: .48;
+        }
+
+        .backlog-mastered-note {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-size: 9px;
+          font-weight: 700;
+          opacity: .65;
         }
 
         .backlog-empty {
-          padding: 45px 25px;
-          text-align: center;
-          border: 1px solid var(--backlog-border);
-          border-radius: 18px;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 18px;
+        }
+
+        .backlog-empty-icon {
+          flex: 0 0 auto;
+          width: 42px;
+          height: 42px;
+          display: grid;
+          place-items: center;
+          border-radius: 12px;
+          background: color-mix(in srgb, currentColor 7%, transparent);
         }
 
         .backlog-empty h2 {
-          margin: 10px 0 5px;
-          font-size: 17px;
+          margin: 0 0 4px;
+          font-size: 15px;
         }
 
         .backlog-empty p {
-          max-width: 520px;
-          margin: 0 auto;
-          color: var(--backlog-muted);
-          font-size: 12px;
-          line-height: 1.6;
-        }
-
-        .backlog-empty-action {
-          margin-top: 15px;
-        }
-
-        .backlog-severe .backlog-state-icon {
-          color: #dc2626;
-          background: rgba(239, 68, 68, 0.1);
-        }
-
-        .backlog-medium .backlog-state-icon {
-          color: #d97706;
-          background: rgba(245, 158, 11, 0.1);
-        }
-
-        .backlog-review .backlog-state-icon {
-          color: #2563eb;
-          background: rgba(59, 130, 246, 0.1);
-        }
-
-        .backlog-mastery .backlog-state-icon {
-          color: #9333ea;
-          background: rgba(168, 85, 247, 0.1);
+          margin: 0 0 10px;
+          max-width: 600px;
+          font-size: 11px;
+          line-height: 1.55;
+          opacity: .56;
         }
 
         @media (max-width: 900px) {
@@ -1347,58 +1885,20 @@ export default function StudyBacklog({
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
 
-          .backlog-lesson-main {
-            grid-template-columns:
-              30px
-              minmax(0, 1fr)
-              100px
-              30px;
-          }
-
-          .backlog-progress-count {
-            display: none;
+          .backlog-stage-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
 
-        @media (max-width: 680px) {
-          .backlog-page {
-            gap: 14px;
-          }
-
-          .backlog-page .page-heading {
-            padding: 20px;
-          }
-
-          .backlog-summary-grid {
-            grid-template-columns: 1fr 1fr;
-            gap: 9px;
-          }
-
-          .backlog-summary-card {
-            padding: 13px;
-            gap: 9px;
-          }
-
-          .backlog-summary-icon {
-            width: 33px;
-            height: 33px;
-          }
-
-          .backlog-summary-content strong {
-            font-size: 22px;
-          }
-
+        @media (max-width: 700px) {
           .backlog-toolbar {
             grid-template-columns: 1fr;
           }
 
-          .backlog-next {
-            align-items: flex-start;
-            flex-wrap: wrap;
-          }
-
-          .backlog-next .button {
-            width: 100%;
+          .backlog-subject-trigger {
+            grid-template-columns: 4px 34px minmax(0, 1fr) 22px;
+            gap: 9px;
+            padding-right: 11px;
           }
 
           .backlog-subject-progress {
@@ -1406,61 +1906,59 @@ export default function StudyBacklog({
           }
 
           .backlog-lesson-main {
-            grid-template-columns:
-              28px
-              minmax(0, 1fr)
-              70px
-              24px;
-            gap: 8px;
-            padding: 11px;
+            grid-template-columns: 30px minmax(0, 1fr) 20px;
           }
 
-          .backlog-progress {
-            flex-direction: column;
-            align-items: stretch;
-            gap: 3px;
-          }
-
-          .backlog-progress strong {
-            text-align: left;
-          }
-
-          .backlog-actions {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-
-          .backlog-status-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
-
-        @media (max-width: 430px) {
-          .backlog-summary-grid {
-            grid-template-columns: 1fr;
-          }
-
-          .backlog-summary-card {
-            flex-direction: row;
-          }
-
-          .backlog-lesson-main {
-            grid-template-columns:
-              28px
-              minmax(0, 1fr)
-              24px;
-          }
-
-          .backlog-progress {
+          .backlog-lesson-progress {
             display: none;
           }
 
-          .backlog-detail-top {
+          .backlog-next {
+            grid-template-columns: auto 1fr;
+          }
+
+          .backlog-next .button {
+            grid-column: 1 / -1;
+            width: 100%;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .backlog-summary-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+          }
+
+          .backlog-summary-card {
+            min-height: 96px;
+            padding: 11px !important;
+          }
+
+          .backlog-summary-card strong {
+            font-size: 23px;
+          }
+
+          .backlog-stage-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .backlog-subject-meta {
+            font-size: 9px;
+          }
+
+          .backlog-detail-footer {
             align-items: flex-start;
             flex-direction: column;
           }
+        }
 
-          .backlog-detail-state {
-            align-self: flex-start;
+        @media (prefers-reduced-motion: reduce) {
+          .backlog-page *,
+          .backlog-page *::before,
+          .backlog-page *::after {
+            animation-duration: .01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: .01ms !important;
           }
         }
       `}</style>
@@ -1471,56 +1969,84 @@ export default function StudyBacklog({
             Curriculum progress
           </div>
 
-          <h1>Study Backlog</h1>
+          <h1>
+            Study Backlog
+          </h1>
 
           <p>
-            Your taught lessons that still need
-            study, practice, review, or mastery.
-            Work from the highest-priority items
-            instead of guessing what to study next.
+            Keep track of taught lessons that
+            still need study, practice, review,
+            or mastery.
           </p>
         </div>
 
         <div className="page-heading-icon">
-          <GraduationCap size={22} />
+          <GraduationCap
+            size={22}
+          />
         </div>
       </section>
 
       <section className="backlog-summary-grid">
-        <SummaryCard
-          icon={GraduationCap}
-          label="Total backlog"
-          value={summary.total}
-          description="Lessons needing attention"
-        />
+        <div className="card backlog-summary-card">
+          <span className="backlog-summary-label">
+            Active backlog
+          </span>
 
-        <SummaryCard
-          icon={Circle}
-          label="Not started"
-          value={summary.severe}
-          description="Taught but not studied"
-          className="is-severe"
-        />
+          <strong>
+            {summary.total}
+          </strong>
 
-        <SummaryCard
-          icon={Pencil}
-          label="Needs practice"
-          value={summary.practiceNeeded}
-          description="Studied but not practiced"
-          className="is-practice"
-        />
+          <span>
+            Lessons that still need attention
+          </span>
+        </div>
 
-        <SummaryCard
-          icon={RotateCcw}
-          label="Needs review"
-          value={summary.reviewNeeded}
-          description="Needs reinforcement"
-          className="is-review"
-        />
+        <div className="card backlog-summary-card">
+          <span className="backlog-summary-label">
+            Not started
+          </span>
+
+          <strong>
+            {summary.severe}
+          </strong>
+
+          <span>
+            Taught but not studied
+          </span>
+        </div>
+
+        <div className="card backlog-summary-card">
+          <span className="backlog-summary-label">
+            Needs practice
+          </span>
+
+          <strong>
+            {summary.medium}
+          </strong>
+
+          <span>
+            Studied but not practiced
+          </span>
+        </div>
+
+        <div className="card backlog-summary-card">
+          <span className="backlog-summary-label">
+            Mastered
+          </span>
+
+          <strong>
+            {summary.mastered}
+          </strong>
+
+          <span>
+            Completed learning cycle
+          </span>
+        </div>
       </section>
 
-      {app.bestBacklogItem && (
-        <section className="backlog-next">
+      {bestNextLesson && (
+        <section className="card backlog-next">
           <div className="backlog-next-icon">
             <Star size={18} />
           </div>
@@ -1531,24 +2057,24 @@ export default function StudyBacklog({
             </span>
 
             <strong>
-              {app.bestBacklogItem.title}
+              {bestNextLesson.title}
             </strong>
 
             <span>
-              {app.bestBacklogItem.nextActionLabel}
-              {" · "}
-              {app.bestBacklogItem.progress}% complete
+              {bestNextLesson.nextActionLabel}
+              {bestNextLesson.path?.length
+                ? ` · ${getPathLabel(
+                    bestNextLesson.path,
+                  )}`
+                : ""}
             </span>
           </div>
 
           <button
             type="button"
             className="button button-primary"
-            onClick={() =>
-              handleAction(
-                app.bestBacklogItem,
-                app.bestBacklogItem.nextAction,
-              )
+            onClick={
+              handleStartNext
             }
           >
             Start now
@@ -1556,7 +2082,7 @@ export default function StudyBacklog({
         </section>
       )}
 
-      <section className="backlog-toolbar">
+      <section className="card backlog-toolbar">
         <div className="backlog-filter">
           <label htmlFor="backlog-subject">
             Subject
@@ -1564,9 +2090,11 @@ export default function StudyBacklog({
 
           <select
             id="backlog-subject"
-            value={subjectFilter}
+            value={
+              selectedSubjectId
+            }
             onChange={(event) =>
-              setSubjectFilter(
+              setSelectedSubjectId(
                 event.target.value,
               )
             }
@@ -1575,33 +2103,55 @@ export default function StudyBacklog({
               All subjects
             </option>
 
-            {subjects.map((subject) => (
-              <option
-                key={subject.id}
-                value={subject.id}
-              >
-                {subject.name}
-              </option>
-            ))}
+            {subjects.map(
+              (subject) => {
+                const stats =
+                  subjectStats.get(
+                    subject.id,
+                  );
+
+                return (
+                  <option
+                    key={
+                      subject.id
+                    }
+                    value={
+                      subject.id
+                    }
+                  >
+                    {subject.name}
+                    {stats
+                      ? ` · ${stats.active} active`
+                      : ""}
+                  </option>
+                );
+              },
+            )}
           </select>
         </div>
 
         <div className="backlog-filter">
           <label htmlFor="backlog-state">
-            Status
+            Show
           </label>
 
           <select
             id="backlog-state"
-            value={stateFilter}
+            value={
+              stateFilter
+            }
             onChange={(event) =>
               setStateFilter(
                 event.target.value,
               )
             }
           >
+            <option value="active">
+              Active backlog
+            </option>
+
             <option value="all">
-              All statuses
+              All taught lessons
             </option>
 
             <option value="severe">
@@ -1618,6 +2168,10 @@ export default function StudyBacklog({
 
             <option value="mastery">
               Needs mastery
+            </option>
+
+            <option value="complete">
+              Mastered
             </option>
           </select>
         </div>
@@ -1651,44 +2205,86 @@ export default function StudyBacklog({
         </div>
       </section>
 
-      {grouped.length > 0 ? (
-        <div className="backlog-subjects">
-          {grouped.map((group) => (
-            <SubjectSection
-              key={group.subject.id}
-              subject={group.subject}
-              lessons={group.lessons}
-              onAction={handleAction}
-            />
-          ))}
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">
+              Choose a subject
+            </h2>
+
+            <div className="card-caption">
+              Open one subject at a time to
+              keep the backlog focused.
+            </div>
+          </div>
+
+          <span className="muted">
+            {activeSubject
+              ? activeSubject.name
+              : `${visibleSubjectCount} ${
+                  visibleSubjectCount ===
+                  1
+                    ? "subject"
+                    : "subjects"
+                }`}
+          </span>
         </div>
-      ) : (
-        <section className="card empty-state backlog-empty">
-          <Check size={26} />
 
-          <h2>
-            {hasFilters
-              ? "No matching lessons"
-              : "No backlog right now"}
-          </h2>
-
-          <p>
-            {hasFilters
-              ? "Try changing your filters to see other lessons in your backlog."
-              : "All taught lessons are currently up to date. Lessons that have not been taught will not appear here."}
-          </p>
-
-          {hasFilters && (
-            <button
-              type="button"
-              className="button backlog-empty-action"
-              onClick={clearFilters}
-            >
-              Clear filters
-            </button>
+        <div
+          className="backlog-subjects"
+          style={{
+            marginTop: 10,
+          }}
+        >
+          {groupedSubjects.length >
+          0 ? (
+            groupedSubjects.map(
+              (group) => (
+                <SubjectCard
+                  key={
+                    group.subject.id
+                  }
+                  subject={
+                    group.subject
+                  }
+                  lessons={
+                    group.lessons
+                  }
+                  open={
+                    selectedSubjectId ===
+                    group.subject.id
+                  }
+                  onToggle={() =>
+                    setSelectedSubjectId(
+                      (current) =>
+                        current ===
+                        group.subject
+                          .id
+                          ? "all"
+                          : group
+                              .subject
+                              .id,
+                    )
+                  }
+                  onAction={
+                    handleAction
+                  }
+                />
+              ),
+            )
+          ) : (
+            <EmptyBacklog
+              hasTaughtLessons={
+                allTaughtLessons.length >
+                0
+              }
+              onResetFilters={
+                resetFilters
+              }
+            />
           )}
-        </section>
-      )}
+        </div>
+      </section>
     </div>
   );
 }
