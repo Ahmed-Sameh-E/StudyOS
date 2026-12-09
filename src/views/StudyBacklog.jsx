@@ -1445,11 +1445,37 @@ export default function StudyBacklog({
       search,
     ]);
 
+  const displayLessons =
+    useMemo(() => {
+      if (filter === "mastered") {
+        return filteredLessons;
+      }
+
+      const masteredLessons = currentLessons.filter(
+        (lesson) => lesson.state === "complete",
+      );
+
+      const visibleIds = new Set(
+        filteredLessons.map((lesson) => lesson.id),
+      );
+
+      return [
+        ...filteredLessons,
+        ...masteredLessons.filter(
+          (lesson) => !visibleIds.has(lesson.id),
+        ),
+      ].sort((a, b) => b.score - a.score);
+    }, [
+      currentLessons,
+      filteredLessons,
+      filter,
+    ]);
+
   const filteredLessonMap =
     useMemo(() => {
       const map = new Map();
 
-      filteredLessons.forEach(
+      displayLessons.forEach(
         (lesson) =>
           map.set(
             lesson.id,
@@ -1458,24 +1484,7 @@ export default function StudyBacklog({
       );
 
       return map;
-    }, [filteredLessons]);
-
-  const displayLessons =
-    useMemo(() => {
-      if (
-        !search.trim() &&
-        filter === "active"
-      ) {
-        return currentLessons;
-      }
-
-      return filteredLessons;
-    }, [
-      currentLessons,
-      filteredLessons,
-      filter,
-      search,
-    ]);
+    }, [displayLessons]);
 
   const displayCurriculum =
     useMemo(() => {
@@ -2749,6 +2758,12 @@ const backlogStyles = `
 }
 
 .backlog-stage {
+  --stage-color: currentColor;
+  --stage-bg: color-mix(in srgb, var(--stage-color) 5%, transparent);
+  --stage-border: color-mix(in srgb, var(--stage-color) 18%, transparent);
+  color: var(--stage-color);
+  border-color: var(--stage-border);
+  background: var(--stage-bg);
   min-width: 0;
   display: grid;
   grid-template-columns: 24px minmax(0,1fr) 15px;
@@ -2756,9 +2771,8 @@ const backlogStyles = `
   gap: 6px;
   padding: 7px;
   border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  border-color: var(--stage-border);
   border-radius: 8px;
-  background: transparent;
-  color: inherit;
   text-align: left;
   cursor: pointer;
   transition:
@@ -2768,14 +2782,32 @@ const backlogStyles = `
     box-shadow var(--backlog-ease);
 }
 
+.backlog-stage.study {
+  --stage-color: #3b82f6;
+}
+
+.backlog-stage.practice {
+  --stage-color: #8b5cf6;
+}
+
+.backlog-stage.review {
+  --stage-color: #f59e0b;
+}
+
+.backlog-stage.master {
+  --stage-color: #22c55e;
+}
+
 .backlog-stage:hover {
   transform: translateY(-1px);
-  background: color-mix(in srgb, currentColor 4%, transparent);
-  border-color: color-mix(in srgb, currentColor 16%, transparent);
+  background: color-mix(in srgb, var(--stage-color) 10%, transparent);
+  border-color: color-mix(in srgb, var(--stage-color) 30%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--stage-color) 10%, transparent);
 }
 
 .backlog-stage.is-complete {
-  background: color-mix(in srgb, currentColor 5%, transparent);
+  background: color-mix(in srgb, var(--stage-color) 10%, transparent);
+  border-color: color-mix(in srgb, var(--stage-color) 24%, transparent);
 }
 
 .backlog-stage-icon {
@@ -2784,8 +2816,9 @@ const backlogStyles = `
   display: grid;
   place-items: center;
   border-radius: 6px;
-  background: color-mix(in srgb, currentColor 7%, transparent);
-  opacity: .7;
+  background: color-mix(in srgb, var(--stage-color) 13%, transparent);
+  color: var(--stage-color);
+  opacity: .9;
 }
 
 .backlog-stage-content {
