@@ -23,11 +23,23 @@ export default function Dashboard({
   data,
   stats,
   nextTask,
+  app,
   navigate,
   subjectById,
   toggleComplete,
   openModal,
 }) {
+  const nextMove = app?.nextMove || (
+    nextTask
+      ? {
+          source: 'task',
+          type: 'task',
+          item: nextTask,
+          title: nextTask.title,
+          score: nextTask.score ?? 0,
+        }
+      : null
+  )
   // Use the corrected StudyOS date instead of the device date.
   const now = studyNow()
   const currentDay = toDateKey(now)
@@ -218,7 +230,9 @@ export default function Dashboard({
             <div>
               <h2 className="card-title">Your next move</h2>
               <div className="card-caption">
-                The task that matters most right now.
+                {nextMove?.source === 'curriculum'
+                  ? 'The study step that matters most right now.'
+                  : 'The task that matters most right now.'}
               </div>
             </div>
 
@@ -227,61 +241,104 @@ export default function Dashboard({
             </div>
           </div>
 
-          {nextTask ? (
+          {nextMove ? (
             <>
               <div className="next-move-main">
                 <div className="next-move-title">
-                  {nextTask.title}
+                  {nextMove.title}
                 </div>
 
-                <div className="next-move-meta">
-                  <span>
-                    {nextTask.type === 'core' ? 'Core' : 'Routine'}
-                  </span>
-
-                  <span>·</span>
-
-                  <span>{nextTask.priority}</span>
-
-                  {nextTask.dueDate && (
-                    <>
-                      <span>·</span>
+                {nextMove.source === 'curriculum' ? (
+                  <>
+                    <div className="next-move-meta">
                       <span>
-                        {nextTask.dueDate === currentDay
-                          ? 'Due today'
-                          : prettyDate(nextTask.dueDate, {
-                              month: 'short',
-                              day: 'numeric',
-                            })}
+                        {subjectById(nextMove.subjectId)?.name ||
+                          'No subject'}
                       </span>
-                    </>
-                  )}
-                </div>
 
-                {Array.isArray(nextTask.subtasks) &&
-                  nextTask.subtasks.length > 0 && (
-                    <div className="next-move-progress">
-                      {nextTask.subtasks.filter(
-                        (subtask) => subtask.completed,
-                      ).length}
-                      /{nextTask.subtasks.length} subtasks complete
+                      <span>·</span>
+
+                      <span>
+                        {nextMove.actionLabel || 'Study'}
+                      </span>
+
+                      {nextMove.item?.stateLabel && (
+                        <>
+                          <span>·</span>
+                          <span>{nextMove.item.stateLabel}</span>
+                        </>
+                      )}
                     </div>
-                  )}
+
+                    {nextMove.item?.progress != null && (
+                      <div className="next-move-progress">
+                        {nextMove.item.progress}% lesson progress
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="next-move-meta">
+                      <span>
+                        {nextMove.item?.type === 'core'
+                          ? 'Core'
+                          : 'Routine'}
+                      </span>
+
+                      <span>·</span>
+
+                      <span>{nextMove.item?.priority}</span>
+
+                      {nextMove.item?.dueDate && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            {nextMove.item.dueDate === currentDay
+                              ? 'Due today'
+                              : prettyDate(nextMove.item.dueDate, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {Array.isArray(nextMove.item?.subtasks) &&
+                      nextMove.item.subtasks.length > 0 && (
+                        <div className="next-move-progress">
+                          {nextMove.item.subtasks.filter(
+                            (subtask) => subtask.completed,
+                          ).length}
+                          /{nextMove.item.subtasks.length} subtasks complete
+                        </div>
+                      )}
+                  </>
+                )}
               </div>
 
               <button
                 className="text-link"
                 type="button"
-                onClick={() => navigate('tasks')}
+                onClick={() =>
+                  navigate(
+                    nextMove.source === 'curriculum'
+                      ? 'backlog'
+                      : 'tasks',
+                  )
+                }
               >
-                Open tasks <ArrowRight size={13} />
+                {nextMove.source === 'curriculum'
+                  ? 'Open study backlog'
+                  : 'Open tasks'}{' '}
+                <ArrowRight size={13} />
               </button>
             </>
           ) : (
             <EmptyState
               icon={Target}
               title="You're all clear"
-              copy="No pending tasks. Add something when you're ready."
+              copy="No pending tasks or study backlog items. Add something when you're ready."
               action="Add task"
               onAction={() => openModal('task')}
             />
