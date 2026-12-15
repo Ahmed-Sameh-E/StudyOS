@@ -38,6 +38,14 @@ const flattenCurriculumNodes = (
     if (node.type === "lesson") {
       result.push({
         ...node,
+        taught: Boolean(node.taught),
+        studied: Boolean(node.studied),
+        practiced: Boolean(node.practiced),
+        reviewed: Boolean(node.reviewed),
+        mastered: Boolean(node.mastered),
+        history: Array.isArray(node.history)
+          ? node.history
+          : [],
         path: currentPath,
       });
 
@@ -90,7 +98,11 @@ export const getMissingActions = (lesson) => {
   return missing;
 };
 
-const getLessonState = (lesson) => {
+export const getLessonState = (lesson) => {
+  if (!lesson || lesson.type !== "lesson") {
+    return "not-taught";
+  }
+
   if (!lesson.taught) {
     return "not-taught";
   }
@@ -114,7 +126,7 @@ const getLessonState = (lesson) => {
   return "complete";
 };
 
-const getStateLabel = (state) => {
+export const getStateLabel = (state) => {
   switch (state) {
     case "severe":
       return "Not started";
@@ -236,28 +248,42 @@ const buildLessonItem = ({
   subjectId,
   curriculumId,
 }) => {
-  const missingActions = getMissingActions(lesson);
-  const state = getLessonState(lesson);
-  const nextAction = getNextAction(lesson);
-
-  return {
-    id: lesson.id,
-    curriculumId,
-    subjectId,
-
-    title: lesson.title,
-    type: lesson.type,
-
+  const normalizedLesson = {
+    ...lesson,
     taught: Boolean(lesson.taught),
     studied: Boolean(lesson.studied),
     practiced: Boolean(lesson.practiced),
     reviewed: Boolean(lesson.reviewed),
     mastered: Boolean(lesson.mastered),
+  };
+
+  const missingActions =
+    getMissingActions(normalizedLesson);
+
+  const state =
+    getLessonState(normalizedLesson);
+
+  const nextAction =
+    getNextAction(normalizedLesson);
+
+  return {
+    id: normalizedLesson.id,
+    curriculumId,
+    subjectId,
+
+    title: normalizedLesson.title,
+    type: normalizedLesson.type,
+
+    taught: normalizedLesson.taught,
+    studied: normalizedLesson.studied,
+    practiced: normalizedLesson.practiced,
+    reviewed: normalizedLesson.reviewed,
+    mastered: normalizedLesson.mastered,
 
     state,
     stateLabel: getStateLabel(state),
 
-    progress: getProgress(lesson),
+    progress: getProgress(normalizedLesson),
 
     missingActions,
 
@@ -271,15 +297,17 @@ const buildLessonItem = ({
       ACTION_LABELS[nextAction] || null,
 
     lastHistoryDate:
-      getLastHistoryDate(lesson)?.toISOString() || null,
+      getLastHistoryDate(
+        normalizedLesson,
+      )?.toISOString() || null,
 
-    path: Array.isArray(lesson.path)
-      ? lesson.path
-      : [lesson.title],
+    path: Array.isArray(normalizedLesson.path)
+      ? normalizedLesson.path
+      : [normalizedLesson.title],
 
     score:
-      getAgeScore(lesson) +
-      getMissingScore(lesson),
+      getAgeScore(normalizedLesson) +
+      getMissingScore(normalizedLesson),
   };
 };
 
@@ -315,15 +343,31 @@ export const buildStudyBacklog = (
         curriculumId: subjectCurriculum.id,
       });
 
-      if (item.state !== "complete") {
-        backlog.push(item);
+      if (item.state === "complete") {
+        continue;
       }
+
+      backlog.push(item);
     }
   }
 
-  return backlog.sort(
-    (a, b) => b.score - a.score,
-  );
+  return backlog.sort((a, b) => {
+    if (b.score !== a.score) {
+      return b.score - a.score;
+    }
+
+    if (a.progress !== b.progress) {
+      return a.progress - b.progress;
+    }
+
+    return a.title.localeCompare(
+      b.title,
+      undefined,
+      {
+        sensitivity: "base",
+      },
+    );
+  });
 };
 
 export const getBacklogSummary = (
@@ -383,7 +427,8 @@ export const getBacklogSummary = (
 export const getBestBacklogItem = (
   curriculum = [],
 ) => {
-  const backlog = buildStudyBacklog(curriculum);
+  const backlog =
+    buildStudyBacklog(curriculum);
 
   return backlog[0] || null;
 };
