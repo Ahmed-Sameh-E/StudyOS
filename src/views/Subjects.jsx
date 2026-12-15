@@ -128,8 +128,8 @@ function CurriculumNode({
       <div
         className="card subjects-tree-card"
         style={{
-          padding: "10px 12px",
-          marginBottom: 8,
+          padding: "8px 10px",
+          marginBottom: 5,
           background: "var(--surface)",
         }}
       >
@@ -210,7 +210,8 @@ function CurriculumNode({
                 <div
                   style={{
                     fontWeight: 700,
-                    fontSize: 13,
+                    fontSize: 12,
+                    lineHeight: 1.35,
                   }}
                 >
                   {node.title}
@@ -219,8 +220,9 @@ function CurriculumNode({
                 <div
                   className="muted"
                   style={{
-                    fontSize: 10,
-                    marginTop: 2,
+                    fontSize: 9,
+                    lineHeight: 1.45,
+                    marginTop: 3,
                   }}
                 >
                   {isLesson
@@ -279,11 +281,11 @@ function CurriculumNode({
               )
             }
             style={{
-              marginTop: 9,
+              marginTop: 7,
               width: "100%",
               justifyContent: "center",
-              padding: "7px 10px",
-              fontSize: 11,
+              padding: "6px 9px",
+              fontSize: 10,
             }}
           >
             {node.taught ? (
@@ -306,11 +308,11 @@ function CurriculumNode({
               setExpanded(true);
             }}
             style={{
-              marginTop: 9,
+              marginTop: 7,
               width: "100%",
               justifyContent: "center",
-              padding: "7px 10px",
-              fontSize: 11,
+              padding: "6px 9px",
+              fontSize: 10,
             }}
           >
             <Plus size={14} />
@@ -322,8 +324,8 @@ function CurriculumNode({
           <div
             style={{
               display: "flex",
-              gap: 8,
-              marginTop: 9,
+              gap: 6,
+              marginTop: 7,
               alignItems: "center",
             }}
           >
@@ -345,7 +347,7 @@ function CurriculumNode({
               }
               style={{
                 width: 70,
-                padding: "7px 8px",
+                padding: "6px 8px",
                 borderRadius: 8,
               }}
               aria-label="Number of lessons"
@@ -362,8 +364,8 @@ function CurriculumNode({
                 setExpanded(true);
               }}
               style={{
-                padding: "7px 10px",
-                fontSize: 11,
+                padding: "6px 9px",
+                fontSize: 10,
                 flex: 1,
                 justifyContent: "center",
               }}
@@ -593,13 +595,13 @@ function CurriculumManager({
           display: "grid",
           gridTemplateColumns:
             "repeat(auto-fit, minmax(120px, 1fr))",
-          gap: 8,
-          marginBottom: 14,
+          gap: 7,
+          marginBottom: 10,
         }}
       >
         <div
           className="metric-card"
-          style={{ padding: 10 }}
+          style={{ padding: 8 }}
         >
           <strong>{sections.length}</strong>
           <span>Sections</span>
@@ -607,7 +609,7 @@ function CurriculumManager({
 
         <div
           className="metric-card"
-          style={{ padding: 10 }}
+          style={{ padding: 8 }}
         >
           <strong>
             {sections.reduce(
@@ -625,7 +627,7 @@ function CurriculumManager({
 
         <div
           className="metric-card"
-          style={{ padding: 10 }}
+          style={{ padding: 8 }}
         >
           <strong>{lessons}</strong>
           <span>Lessons</span>
@@ -633,7 +635,7 @@ function CurriculumManager({
 
         <div
           className="metric-card"
-          style={{ padding: 10 }}
+          style={{ padding: 8 }}
         >
           <strong>{taughtLessons}</strong>
           <span>Taught</span>
@@ -644,8 +646,8 @@ function CurriculumManager({
         <div
           className="card"
           style={{
-            padding: 12,
-            marginBottom: 10,
+            padding: 10,
+            marginBottom: 8,
           }}
         >
           <div
@@ -660,8 +662,8 @@ function CurriculumManager({
             <label
               style={{
                 display: "grid",
-                gap: 5,
-                fontSize: 10,
+                gap: 4,
+                fontSize: 9,
               }}
             >
               Section name
@@ -676,7 +678,7 @@ function CurriculumManager({
                 placeholder="Texts"
                 style={{
                   width: "100%",
-                  padding: "8px 9px",
+                  padding: "7px 8px",
                   borderRadius: 8,
                 }}
               />
@@ -687,8 +689,8 @@ function CurriculumManager({
               className="button"
               onClick={handleAddSection}
               style={{
-                padding: "8px 10px",
-                fontSize: 11,
+                padding: "7px 9px",
+                fontSize: 10,
               }}
             >
               <Plus size={14} />
@@ -702,24 +704,24 @@ function CurriculumManager({
         <div
           className="card"
           style={{
-            padding: 12,
-            marginBottom: 14,
+            padding: 10,
+            marginBottom: 10,
           }}
         >
           <div
             style={{
               display: "grid",
               gridTemplateColumns:
-                "minmax(0, 1fr) 90px auto",
-              gap: 8,
+                "minmax(0, 1fr) 80px auto",
+              gap: 7,
               alignItems: "end",
             }}
           >
             <label
               style={{
                 display: "grid",
-                gap: 5,
-                fontSize: 10,
+                gap: 4,
+                fontSize: 9,
               }}
             >
               Unit name
@@ -736,7 +738,7 @@ function CurriculumManager({
                 }`}
                 style={{
                   width: "100%",
-                  padding: "8px 9px",
+                  padding: "7px 8px",
                   borderRadius: 8,
                 }}
               />
@@ -745,8 +747,8 @@ function CurriculumManager({
             <label
               style={{
                 display: "grid",
-                gap: 5,
-                fontSize: 10,
+                gap: 4,
+                fontSize: 9,
               }}
             >
               Lessons
@@ -771,7 +773,7 @@ function CurriculumManager({
                 }
                 style={{
                   width: "100%",
-                  padding: "8px 9px",
+                  padding: "7px 8px",
                   borderRadius: 8,
                 }}
               />
@@ -782,8 +784,8 @@ function CurriculumManager({
               className="button"
               onClick={handleAddRootUnit}
               style={{
-                padding: "8px 10px",
-                fontSize: 11,
+                padding: "7px 9px",
+                fontSize: 10,
               }}
             >
               <Plus size={14} />
@@ -1322,90 +1324,257 @@ export default function SubjectsView({
 
 const subjectsStyles = `
 .subject-card-grid {
-  gap: 12px !important;
+  gap: 10px !important;
 }
 
 .subjects-card {
   position: relative;
   overflow: hidden;
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  padding: 13px !important;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .subjects-card::before {
   content: "";
-  display: block;
   position: absolute;
   inset: 0 0 auto;
-  height: 3px;
+  height: 2px;
   background: var(--subject-color, currentColor);
-  opacity: .75;
+  opacity: .8;
 }
 
 .subjects-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--subject-color, currentColor) 8%, transparent);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--subject-color, currentColor) 7%, transparent);
 }
 
-.subjects-card .subject-stats {
+.subjects-card .card-head {
   gap: 8px;
 }
 
+.subjects-card .subject-name {
+  font-size: 14px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.subjects-card .card-caption {
+  font-size: 9px;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.subjects-card .subject-stats {
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.subjects-card .subject-stats > div {
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.subjects-card .subject-stats strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.15;
+  margin-bottom: 2px;
+}
+
+.subjects-card .progress-line {
+  margin-top: 9px;
+  height: 5px;
+}
+
+.subjects-card .metric-sub {
+  margin-top: 5px;
+  font-size: 9px;
+  line-height: 1.35;
+}
+
 .subjects-card .metric-card {
-  border: 1px solid color-mix(in srgb, var(--subject-color, currentColor) 10%, var(--border));
-  background: color-mix(in srgb, var(--subject-color, currentColor) 3%, var(--surface));
-  border-radius: 10px;
+  min-height: 48px;
+  padding: 7px !important;
+  border: 1px solid color-mix(in srgb, var(--subject-color, currentColor) 9%, var(--border));
+  background: color-mix(in srgb, var(--subject-color, currentColor) 2.5%, var(--surface));
+  border-radius: 9px;
+}
+
+.subjects-card .metric-card strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.15;
+  margin-bottom: 2px;
+}
+
+.subjects-card .metric-card span {
+  font-size: 9px;
+  line-height: 1.3;
+}
+
+.subjects-card .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .subjects-curriculum-panel {
   overflow: hidden;
-  padding: 14px !important;
+  padding: 13px !important;
 }
 
 .subjects-curriculum-panel > .card-head {
-  margin-bottom: 12px;
-  padding-bottom: 11px;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.subjects-curriculum-panel .card-title {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.subjects-curriculum-panel .card-caption {
+  font-size: 9px;
+  line-height: 1.4;
+  margin-top: 3px;
 }
 
 .subjects-curriculum-panel .metric-card {
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
-  background: color-mix(in srgb, currentColor 2.5%, var(--surface));
-}
-
-.subjects-tree-card {
-  border-radius: 10px !important;
-  border: 1px solid color-mix(in srgb, currentColor 8%, transparent) !important;
-  box-shadow: none !important;
-  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
-}
-
-.subjects-tree-card:hover {
+  min-height: 47px;
+  padding: 7px !important;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, currentColor 7%, transparent);
   background: color-mix(in srgb, currentColor 2%, var(--surface));
-  border-color: color-mix(in srgb, currentColor 14%, transparent) !important;
 }
 
-.subjects-tree-card button.icon-button {
+.subjects-curriculum-panel .metric-card strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.15;
+  margin-bottom: 2px;
+}
+
+.subjects-curriculum-panel .metric-card span {
+  font-size: 9px;
+  line-height: 1.3;
+}
+
+.subjects-curriculum-panel > .card-head .button,
+.subjects-curriculum-panel .button {
+  min-height: 29px;
+  padding: 6px 9px !important;
   border-radius: 8px;
+  font-size: 10px !important;
+  line-height: 1.2;
+  gap: 5px;
 }
 
-.subjects-tree-card .button {
-  border-radius: 8px;
-}
-
-.subjects-tree-card + div {
-  transition: opacity 180ms ease;
+.subjects-curriculum-panel .button svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
 }
 
 .subjects-curriculum-panel input {
-  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
-  background: color-mix(in srgb, currentColor 2%, var(--surface));
+  min-height: 30px;
+  padding: 6px 8px !important;
+  border: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+  background: color-mix(in srgb, currentColor 1.5%, var(--surface));
+  border-radius: 8px !important;
+  font-size: 10px;
+  line-height: 1.3;
 }
 
 .subjects-curriculum-panel input:focus {
-  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 7%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.subjects-tree-card {
+  border-radius: 9px !important;
+  border: 1px solid color-mix(in srgb, currentColor 7%, transparent) !important;
+  box-shadow: none !important;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.subjects-tree-card .card-title {
+  line-height: 1.3;
+}
+
+.subjects-tree-card strong {
+  line-height: 1.35;
+}
+
+.subjects-tree-card {
+  margin-bottom: 5px !important;
+}
+
+.subjects-tree-card:hover {
+  background: color-mix(in srgb, currentColor 1.5%, var(--surface));
+  border-color: color-mix(in srgb, currentColor 13%, transparent) !important;
+}
+
+.subjects-tree-card > div:first-child {
+  gap: 7px !important;
+}
+
+.subjects-tree-card button.icon-button {
+  width: 27px !important;
+  height: 27px !important;
+  min-width: 27px;
+  border-radius: 7px;
+}
+
+.subjects-tree-card button.icon-button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.subjects-tree-card input {
+  font-size: 10px;
+}
+
+.subjects-tree-card .button {
+  min-height: 28px;
+  padding: 6px 9px !important;
+  border-radius: 7px;
+  font-size: 10px !important;
+  line-height: 1.25;
+  gap: 5px;
+}
+
+.subjects-tree-card .button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.subjects-tree-card .muted {
+  font-size: 9px !important;
+  line-height: 1.45 !important;
+  margin-top: 3px !important;
+}
+
+.subjects-tree-card > div > div > div:last-child > div:first-child {
+  line-height: 1.35;
+}
+
+.subjects-curriculum-panel > .card > div,
+.subjects-curriculum-panel > .card {
+  border-radius: 9px;
+}
+
+.subjects-curriculum-panel label {
+  font-size: 9px !important;
+  line-height: 1.35;
+}
+
+.subjects-curriculum-panel .text-link {
+  font-size: 10px;
 }
 
 @media (max-width: 760px) {
@@ -1414,7 +1583,17 @@ const subjectsStyles = `
   }
 
   .subjects-curriculum-panel {
-    padding: 12px !important;
+    padding: 11px !important;
+  }
+
+  .subjects-curriculum-panel > .card-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .subjects-curriculum-panel > .card-head > div:last-child {
+    width: 100%;
+    justify-content: flex-start !important;
   }
 }
 `;
