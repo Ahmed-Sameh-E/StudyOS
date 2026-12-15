@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import {
-  ArrowRight,
   BookOpen,
   Check,
   ChevronDown,
@@ -267,36 +266,30 @@ function CurriculumNode({
         </div>
 
         {isLesson && (
-          <button
-            type="button"
-            className={
-              node.taught
-                ? "button"
-                : "button secondary"
-            }
-            onClick={() =>
-              onTaughtChange(
-                node.id,
-                !node.taught,
-              )
-            }
-            style={{
-              marginTop: 7,
-              width: "100%",
-              justifyContent: "center",
-              padding: "6px 9px",
-              fontSize: 10,
-            }}
-          >
-            {node.taught ? (
-              <>
-                <Check size={14} />
-                Taught
-              </>
-            ) : (
-              "Mark as taught"
-            )}
-          </button>
+          <div className="curriculum-node-footer">
+            <button
+              type="button"
+              className={`curriculum-status ${
+                node.taught ? "is-taught" : ""
+              }`}
+              onClick={() =>
+                onTaughtChange(
+                  node.id,
+                  !node.taught,
+                )
+              }
+              aria-pressed={node.taught}
+            >
+              {node.taught ? (
+                <>
+                  <Check size={12} />
+                  Taught
+                </>
+              ) : (
+                "Mark as taught"
+              )}
+            </button>
+          </div>
         )}
 
         {isSection && (
@@ -1102,48 +1095,52 @@ export default function SubjectsView({
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="text-link"
-                style={{
-                  marginTop: 12,
-                  padding: 0,
-                }}
-                onClick={() =>
-                  setSelectedSubjectId(
-                    isSelected
-                      ? null
-                      : subject.id,
-                  )
-                }
-              >
-                {isSelected
-                  ? "Hide curriculum"
-                  : "Manage curriculum"}{" "}
-                <ArrowRight size={13} />
-              </button>
+              <div className="subject-card-actions">
+                <button
+                  type="button"
+                  className={`subject-action-button primary-action ${
+                    isSelected ? "is-active" : ""
+                  }`}
+                  onClick={() =>
+                    setSelectedSubjectId(
+                      isSelected
+                        ? null
+                        : subject.id,
+                    )
+                  }
+                >
+                  <BookOpen size={13} />
+                  {isSelected
+                    ? "Hide curriculum"
+                    : "Curriculum"}
+                  <ChevronRight
+                    size={12}
+                    className={
+                      isSelected
+                        ? "action-chevron is-open"
+                        : "action-chevron"
+                    }
+                  />
+                </button>
 
-              <button
-                type="button"
-                className="text-link"
-                style={{
-                  marginTop: 8,
-                  padding: 0,
-                }}
-                onClick={() =>
-                  openModal(
-                    "task",
-                    null,
-                    {
-                      subjectId:
-                        subject.id,
-                    },
-                  )
-                }
-              >
-                Add a {subject.name} task{" "}
-                <ArrowRight size={13} />
-              </button>
+                <button
+                  type="button"
+                  className="subject-action-button"
+                  onClick={() =>
+                    openModal(
+                      "task",
+                      null,
+                      {
+                        subjectId:
+                          subject.id,
+                      },
+                    )
+                  }
+                >
+                  <Plus size={13} />
+                  Add task
+                </button>
+              </div>
             </article>
           );
         })}
@@ -1324,7 +1321,7 @@ export default function SubjectsView({
 
 const subjectsStyles = `
 .subject-card-grid {
-  gap: 14px;
+  gap: 12px;
 }
 
 .subjects-card {
@@ -1341,14 +1338,15 @@ const subjectsStyles = `
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: 3px;
+  height: 2px;
   background: var(--subject-color, #64748b);
+  opacity: .8;
 }
 
 .subjects-card:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--subject-color, #64748b) 28%, var(--border));
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--subject-color, #64748b) 8%, transparent);
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--subject-color, #64748b) 22%, var(--border));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--subject-color, #64748b) 6%, transparent);
 }
 
 .subjects-card .card-head {
@@ -1360,13 +1358,11 @@ const subjectsStyles = `
   font-size: 15px;
   font-weight: 700;
   line-height: 1.25;
-  letter-spacing: -0.01em;
 }
 
 .subjects-card .card-caption {
   margin-top: 3px;
-  font-size: 10px;
-  line-height: 1.45;
+  font-size: 9px;
 }
 
 .subjects-card .subject-stats {
@@ -1375,61 +1371,104 @@ const subjectsStyles = `
 }
 
 .subjects-card .subject-stats > div {
-  font-size: 10px;
+  font-size: 9px;
   line-height: 1.4;
 }
 
 .subjects-card .subject-stats strong {
   display: block;
   margin-bottom: 2px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.15;
 }
 
 .subjects-card .progress-line {
   height: 5px;
-  margin-top: 11px;
+  margin-top: 10px;
   overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--subject-color, #64748b) 10%, var(--border));
+  background: color-mix(in srgb, var(--subject-color, #64748b) 9%, var(--border));
 }
 
 .subjects-card .metric-sub {
   margin-top: 6px;
-  font-size: 10px;
-  line-height: 1.4;
+  font-size: 9px;
 }
 
 .subjects-card .metric-card {
-  min-height: 52px;
-  padding: 9px;
-  border: 1px solid color-mix(in srgb, var(--subject-color, #64748b) 12%, var(--border));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--subject-color, #64748b) 3%, var(--surface));
+  min-height: 50px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--subject-color, #64748b) 10%, var(--border));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--subject-color, #64748b) 2.5%, var(--surface));
 }
 
 .subjects-card .metric-card strong {
   display: block;
   margin-bottom: 2px;
   font-size: 13px;
-  line-height: 1.15;
 }
 
 .subjects-card .metric-card span {
   font-size: 9px;
-  line-height: 1.35;
 }
 
-.subjects-card .text-link {
+.subject-card-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.subject-action-button {
+  min-width: 0;
+  min-height: 30px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  font-size: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.subject-action-button:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--subject-color, #64748b) 24%, var(--border));
+  background: color-mix(in srgb, var(--subject-color, #64748b) 5%, transparent);
+}
+
+.subject-action-button.primary-action {
+  border-color: color-mix(in srgb, var(--subject-color, #64748b) 18%, var(--border));
+  background: color-mix(in srgb, var(--subject-color, #64748b) 5%, transparent);
+}
+
+.subject-action-button.primary-action.is-active {
+  background: color-mix(in srgb, var(--subject-color, #64748b) 10%, transparent);
+  border-color: color-mix(in srgb, var(--subject-color, #64748b) 28%, var(--border));
+}
+
+.action-chevron {
+  opacity: .5;
+  transition: transform 150ms ease;
+}
+
+.action-chevron.is-open {
+  transform: rotate(90deg);
 }
 
 .subjects-curriculum-panel {
   overflow: hidden;
-  padding: 16px;
+  padding: 15px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
@@ -1437,9 +1476,9 @@ const subjectsStyles = `
 
 .subjects-curriculum-panel > .card-head {
   gap: 12px;
-  margin-bottom: 14px;
-  padding-bottom: 13px;
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 13px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 7%, transparent);
 }
 
 .subjects-curriculum-panel .card-title {
@@ -1449,96 +1488,71 @@ const subjectsStyles = `
 
 .subjects-curriculum-panel .card-caption {
   margin-top: 3px;
-  font-size: 10px;
-  line-height: 1.45;
+  font-size: 9px;
 }
 
 .subjects-curriculum-panel .metric-card {
-  min-height: 50px;
-  padding: 9px;
+  min-height: 48px;
+  padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-muted, var(--background));
+  border-radius: 9px;
+  background: var(--background);
 }
 
 .subjects-curriculum-panel .metric-card strong {
   display: block;
   margin-bottom: 2px;
-  font-size: 14px;
-  line-height: 1.15;
+  font-size: 13px;
 }
 
 .subjects-curriculum-panel .metric-card span {
   font-size: 9px;
-  line-height: 1.35;
 }
 
 .subjects-curriculum-panel > .card-head .button,
 .subjects-curriculum-panel .button {
-  min-height: 30px;
-  padding: 7px 10px;
-  border-radius: 9px;
-  font-size: 10px;
-  line-height: 1.2;
-  gap: 6px;
-}
-
-.subjects-curriculum-panel .button svg {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 auto;
+  min-height: 29px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 9px;
+  gap: 5px;
 }
 
 .subjects-curriculum-panel input {
-  min-height: 31px;
-  padding: 7px 9px;
+  min-height: 30px;
+  padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--background);
-  font-size: 10px;
-  line-height: 1.3;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  font-size: 9px;
 }
 
 .subjects-curriculum-panel input:focus {
   outline: none;
-  border-color: color-mix(in srgb, #64748b 35%, var(--border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, #64748b 8%, transparent);
+  border-color: color-mix(in srgb, currentColor 20%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 5%, transparent);
 }
 
 .subjects-tree-card {
-  margin-bottom: 7px;
-  padding: 11px 12px;
+  margin-bottom: 6px;
+  padding: 9px 10px;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: 10px;
   background: var(--background);
   box-shadow: none;
   transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
 .subjects-tree-card:hover {
-  border-color: color-mix(in srgb, #64748b 22%, var(--border));
-  background: color-mix(in srgb, #64748b 2%, var(--background));
   transform: translateY(-1px);
-}
-
-.subjects-tree-card > div:first-child {
-  gap: 8px;
-}
-
-.subjects-tree-card .card-title {
-  line-height: 1.3;
-}
-
-.subjects-tree-card strong {
-  line-height: 1.35;
+  border-color: color-mix(in srgb, currentColor 15%, var(--border));
+  background: color-mix(in srgb, currentColor 2%, var(--background));
 }
 
 .subjects-tree-card button.icon-button {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  border: 1px solid var(--border);
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
   border-radius: 8px;
 }
 
@@ -1547,51 +1561,57 @@ const subjectsStyles = `
   height: 13px;
 }
 
-.subjects-tree-card input {
-  font-size: 10px;
-}
-
 .subjects-tree-card .button {
   min-height: 28px;
   padding: 6px 9px;
   border-radius: 8px;
-  font-size: 10px;
-  line-height: 1.25;
+  font-size: 9px;
   gap: 5px;
 }
 
-.subjects-tree-card .button svg {
-  width: 13px;
-  height: 13px;
+.curriculum-node-footer {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, currentColor 6%, transparent);
 }
 
-.subjects-tree-card .muted {
-  margin-top: 3px;
+.curriculum-status {
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 9px;
-  line-height: 1.45;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
 }
 
-.subjects-tree-card > div > div > div:last-child > div:first-child {
-  line-height: 1.35;
+.curriculum-status:hover {
+  border-color: color-mix(in srgb, currentColor 18%, var(--border));
+  background: color-mix(in srgb, currentColor 5%, transparent);
 }
 
-.subjects-curriculum-panel > .card,
-.subjects-curriculum-panel > .card > div {
-  border-radius: 10px;
-}
-
-.subjects-curriculum-panel label {
-  font-size: 9px;
-  line-height: 1.35;
-}
-
-.subjects-curriculum-panel .text-link {
-  font-size: 10px;
+.curriculum-status.is-taught {
+  color: #22c55e;
+  border-color: color-mix(in srgb, #22c55e 24%, var(--border));
+  background: color-mix(in srgb, #22c55e 7%, transparent);
 }
 
 @media (max-width: 760px) {
   .subject-card-grid {
     grid-template-columns: 1fr !important;
+  }
+
+  .subject-card-actions {
+    grid-template-columns: 1fr 1fr;
   }
 
   .subjects-curriculum-panel {
