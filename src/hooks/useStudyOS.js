@@ -946,6 +946,77 @@ export function useStudyOS() {
     [data.tasks]
   )
 
+  // Unified next move: compare the best task with the best
+  // taught curriculum lesson without changing the existing
+  // task scoring behavior.
+  const nextMove = useMemo(() => {
+    const task = nextTask
+    const curriculumItem = getBestBacklogItem(
+      data.curriculum
+    )
+
+    if (!task && !curriculumItem) {
+      return null
+    }
+
+    if (!task) {
+      return {
+        source: 'curriculum',
+        type: 'curriculum',
+        item: curriculumItem,
+        title: curriculumItem.title,
+        subjectId: curriculumItem.subjectId,
+        action: curriculumItem.nextAction,
+        actionLabel: curriculumItem.nextActionLabel,
+        score: curriculumItem.score,
+      }
+    }
+
+    if (!curriculumItem) {
+      return {
+        source: 'task',
+        type: 'task',
+        item: task,
+        title: task.title,
+        score: task.score ?? 0,
+      }
+    }
+
+    const taskScore = Number.isFinite(task.score)
+      ? task.score
+      : 0
+
+    const curriculumScore = Number.isFinite(
+      curriculumItem.score
+    )
+      ? curriculumItem.score
+      : 0
+
+    if (curriculumScore > taskScore) {
+      return {
+        source: 'curriculum',
+        type: 'curriculum',
+        item: curriculumItem,
+        title: curriculumItem.title,
+        subjectId: curriculumItem.subjectId,
+        action: curriculumItem.nextAction,
+        actionLabel: curriculumItem.nextActionLabel,
+        score: curriculumScore,
+      }
+    }
+
+    return {
+      source: 'task',
+      type: 'task',
+      item: task,
+      title: task.title,
+      score: taskScore,
+    }
+  }, [
+    data.curriculum,
+    nextTask,
+  ])
+
   // Study backlog
   const backlog = useMemo(
     () =>
@@ -1237,6 +1308,7 @@ export function useStudyOS() {
 
     stats,
     nextTask,
+    nextMove,
 
     backlog,
     backlogSummary,
