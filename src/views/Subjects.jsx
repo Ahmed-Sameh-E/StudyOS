@@ -1324,13 +1324,16 @@ export default function SubjectsView({
 
 const subjectsStyles = `
 .subject-card-grid {
-  gap: 10px !important;
+  gap: 14px;
 }
 
 .subjects-card {
   position: relative;
   overflow: hidden;
-  padding: 13px !important;
+  padding: 15px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 14px;
   transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -1338,139 +1341,146 @@ const subjectsStyles = `
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: 2px;
-  background: var(--subject-color, currentColor);
-  opacity: .8;
+  height: 3px;
+  background: var(--subject-color, #64748b);
 }
 
 .subjects-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--subject-color, currentColor) 7%, transparent);
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--subject-color, #64748b) 28%, var(--border));
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--subject-color, #64748b) 8%, transparent);
 }
 
 .subjects-card .card-head {
-  gap: 8px;
+  gap: 10px;
+  margin-bottom: 0;
 }
 
 .subjects-card .subject-name {
-  font-size: 14px;
-  line-height: 1.3;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
   letter-spacing: -0.01em;
 }
 
 .subjects-card .card-caption {
-  font-size: 9px;
-  line-height: 1.35;
-  margin-top: 2px;
+  margin-top: 3px;
+  font-size: 10px;
+  line-height: 1.45;
 }
 
 .subjects-card .subject-stats {
-  gap: 7px;
-  margin-top: 9px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .subjects-card .subject-stats > div {
-  font-size: 9px;
-  line-height: 1.35;
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .subjects-card .subject-stats strong {
   display: block;
-  font-size: 14px;
-  line-height: 1.15;
   margin-bottom: 2px;
+  font-size: 15px;
+  line-height: 1.15;
 }
 
 .subjects-card .progress-line {
-  margin-top: 9px;
   height: 5px;
+  margin-top: 11px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--subject-color, #64748b) 10%, var(--border));
 }
 
 .subjects-card .metric-sub {
-  margin-top: 5px;
-  font-size: 9px;
-  line-height: 1.35;
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .subjects-card .metric-card {
-  min-height: 48px;
-  padding: 7px !important;
-  border: 1px solid color-mix(in srgb, var(--subject-color, currentColor) 9%, var(--border));
-  background: color-mix(in srgb, var(--subject-color, currentColor) 2.5%, var(--surface));
-  border-radius: 9px;
+  min-height: 52px;
+  padding: 9px;
+  border: 1px solid color-mix(in srgb, var(--subject-color, #64748b) 12%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--subject-color, #64748b) 3%, var(--surface));
 }
 
 .subjects-card .metric-card strong {
   display: block;
+  margin-bottom: 2px;
   font-size: 13px;
   line-height: 1.15;
-  margin-bottom: 2px;
 }
 
 .subjects-card .metric-card span {
   font-size: 9px;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .subjects-card .text-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 10px;
-  line-height: 1.35;
 }
 
 .subjects-curriculum-panel {
   overflow: hidden;
-  padding: 13px !important;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
 }
 
 .subjects-curriculum-panel > .card-head {
-  gap: 10px;
-  margin-bottom: 10px;
-  padding-bottom: 9px;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 7%, transparent);
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border);
 }
 
 .subjects-curriculum-panel .card-title {
-  font-size: 14px;
-  line-height: 1.25;
+  font-size: 15px;
+  line-height: 1.3;
 }
 
 .subjects-curriculum-panel .card-caption {
-  font-size: 9px;
-  line-height: 1.4;
   margin-top: 3px;
+  font-size: 10px;
+  line-height: 1.45;
 }
 
 .subjects-curriculum-panel .metric-card {
-  min-height: 47px;
-  padding: 7px !important;
-  border-radius: 9px;
-  border: 1px solid color-mix(in srgb, currentColor 7%, transparent);
-  background: color-mix(in srgb, currentColor 2%, var(--surface));
+  min-height: 50px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted, var(--background));
 }
 
 .subjects-curriculum-panel .metric-card strong {
   display: block;
-  font-size: 13px;
-  line-height: 1.15;
   margin-bottom: 2px;
+  font-size: 14px;
+  line-height: 1.15;
 }
 
 .subjects-curriculum-panel .metric-card span {
   font-size: 9px;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .subjects-curriculum-panel > .card-head .button,
 .subjects-curriculum-panel .button {
-  min-height: 29px;
-  padding: 6px 9px !important;
-  border-radius: 8px;
-  font-size: 10px !important;
+  min-height: 30px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 10px;
   line-height: 1.2;
-  gap: 5px;
+  gap: 6px;
 }
 
 .subjects-curriculum-panel .button svg {
@@ -1480,26 +1490,40 @@ const subjectsStyles = `
 }
 
 .subjects-curriculum-panel input {
-  min-height: 30px;
-  padding: 6px 8px !important;
-  border: 1px solid color-mix(in srgb, currentColor 9%, transparent);
-  background: color-mix(in srgb, currentColor 1.5%, var(--surface));
-  border-radius: 8px !important;
+  min-height: 31px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--background);
   font-size: 10px;
   line-height: 1.3;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .subjects-curriculum-panel input:focus {
-  border-color: color-mix(in srgb, currentColor 25%, transparent);
   outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 6%, transparent);
+  border-color: color-mix(in srgb, #64748b 35%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, #64748b 8%, transparent);
 }
 
 .subjects-tree-card {
-  border-radius: 9px !important;
-  border: 1px solid color-mix(in srgb, currentColor 7%, transparent) !important;
-  box-shadow: none !important;
+  margin-bottom: 7px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--background);
+  box-shadow: none;
   transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.subjects-tree-card:hover {
+  border-color: color-mix(in srgb, #64748b 22%, var(--border));
+  background: color-mix(in srgb, #64748b 2%, var(--background));
+  transform: translateY(-1px);
+}
+
+.subjects-tree-card > div:first-child {
+  gap: 8px;
 }
 
 .subjects-tree-card .card-title {
@@ -1510,24 +1534,12 @@ const subjectsStyles = `
   line-height: 1.35;
 }
 
-.subjects-tree-card {
-  margin-bottom: 5px !important;
-}
-
-.subjects-tree-card:hover {
-  background: color-mix(in srgb, currentColor 1.5%, var(--surface));
-  border-color: color-mix(in srgb, currentColor 13%, transparent) !important;
-}
-
-.subjects-tree-card > div:first-child {
-  gap: 7px !important;
-}
-
 .subjects-tree-card button.icon-button {
-  width: 27px !important;
-  height: 27px !important;
-  min-width: 27px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .subjects-tree-card button.icon-button svg {
@@ -1541,9 +1553,9 @@ const subjectsStyles = `
 
 .subjects-tree-card .button {
   min-height: 28px;
-  padding: 6px 9px !important;
-  border-radius: 7px;
-  font-size: 10px !important;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 10px;
   line-height: 1.25;
   gap: 5px;
 }
@@ -1554,22 +1566,22 @@ const subjectsStyles = `
 }
 
 .subjects-tree-card .muted {
-  font-size: 9px !important;
-  line-height: 1.45 !important;
-  margin-top: 3px !important;
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.45;
 }
 
 .subjects-tree-card > div > div > div:last-child > div:first-child {
   line-height: 1.35;
 }
 
-.subjects-curriculum-panel > .card > div,
-.subjects-curriculum-panel > .card {
-  border-radius: 9px;
+.subjects-curriculum-panel > .card,
+.subjects-curriculum-panel > .card > div {
+  border-radius: 10px;
 }
 
 .subjects-curriculum-panel label {
-  font-size: 9px !important;
+  font-size: 9px;
   line-height: 1.35;
 }
 
@@ -1578,12 +1590,12 @@ const subjectsStyles = `
 }
 
 @media (max-width: 760px) {
-  .subjects-card-grid {
+  .subject-card-grid {
     grid-template-columns: 1fr !important;
   }
 
   .subjects-curriculum-panel {
-    padding: 11px !important;
+    padding: 13px;
   }
 
   .subjects-curriculum-panel > .card-head {
@@ -1593,7 +1605,7 @@ const subjectsStyles = `
 
   .subjects-curriculum-panel > .card-head > div:last-child {
     width: 100%;
-    justify-content: flex-start !important;
+    justify-content: flex-start;
   }
 }
 `;
