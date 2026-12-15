@@ -498,7 +498,7 @@ function LessonItem({
 
   return (
     <div
-      className={`explorer-lesson${
+      className={`explorer-lesson state-${lesson.state}${
         selected
           ? " is-selected"
           : ""
@@ -589,6 +589,7 @@ function FolderNode({
   onSelectLesson,
   onAction,
   level = 0,
+  allLessons = lessons,
 }) {
   const [open, setOpen] =
     useState(level === 0);
@@ -631,7 +632,16 @@ function FolderNode({
 
   const stats =
     getNodeStats(
-      nodeLessons,
+      allLessons.filter((lesson) => {
+        if (!lesson?.path?.length || !node?.path?.length) {
+          return false;
+        }
+
+        return node.path.every(
+          (item, index) =>
+            item?.id === lesson.path[index]?.id,
+        );
+      }),
     );
 
   const isUnit =
@@ -771,6 +781,9 @@ function FolderNode({
                     lessons={
                       lessons
                     }
+                    allLessons={
+                      allLessons
+                    }
                     selectedLessonId={
                       selectedLessonId
                     }
@@ -810,6 +823,7 @@ function SubjectExplorer({
   selectedLessonId,
   onSelectLesson,
   onAction,
+  allLessons = lessons,
 }) {
   const [expandedRoot, setExpandedRoot] =
     useState(true);
@@ -822,7 +836,7 @@ function SubjectExplorer({
       : [];
 
   const subjectStats =
-    getNodeStats(lessons);
+    getNodeStats(allLessons);
 
   return (
     <div className="explorer-panel card">
@@ -988,6 +1002,9 @@ function SubjectExplorer({
                   }}
                   lessons={
                     lessons
+                  }
+                  allLessons={
+                    allLessons
                   }
                   selectedLessonId={
                     selectedLessonId
@@ -1909,6 +1926,9 @@ export default function StudyBacklog({
             lessons={
               displayLessons
             }
+            allLessons={
+              currentLessons
+            }
             selectedLessonId={
               selectedLessonId
             }
@@ -2380,7 +2400,7 @@ const backlogStyles = `
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 13px;
+  padding: 0 14px;
   border-bottom: 1px solid color-mix(in srgb, currentColor 6%, transparent);
   background: color-mix(in srgb, currentColor 2%, transparent);
 }
@@ -2413,7 +2433,7 @@ const backlogStyles = `
 }
 
 .explorer-tree {
-  padding: 7px;
+  padding: 9px;
 }
 
 .explorer-folder {
@@ -2539,12 +2559,59 @@ const backlogStyles = `
 
 .explorer-lesson {
   position: relative;
-  margin: 2px 0;
+  margin: 3px 0;
   border-radius: 8px;
   transition:
     background var(--backlog-ease),
     box-shadow var(--backlog-ease),
     transform var(--backlog-ease);
+}
+
+/* Lesson state colors */
+.explorer-lesson {
+  --lesson-state-color: currentColor;
+}
+
+.explorer-lesson.state-severe {
+  --lesson-state-color: #ef4444;
+}
+
+.explorer-lesson.state-medium {
+  --lesson-state-color: #3b82f6;
+}
+
+.explorer-lesson.state-review {
+  --lesson-state-color: #f59e0b;
+}
+
+.explorer-lesson.state-mastery {
+  --lesson-state-color: #8b5cf6;
+}
+
+.explorer-lesson.state-complete {
+  --lesson-state-color: #22c55e;
+}
+
+.explorer-lesson .explorer-lesson-icon {
+  color: var(--lesson-state-color);
+  background: color-mix(in srgb, var(--lesson-state-color) 10%, transparent);
+}
+
+.explorer-lesson .explorer-lesson-status {
+  color: var(--lesson-state-color);
+  opacity: .72;
+}
+
+.explorer-lesson .explorer-mini-track span {
+  background: var(--lesson-state-color);
+}
+
+.explorer-lesson .explorer-mini-track {
+  background: color-mix(in srgb, var(--lesson-state-color) 13%, transparent);
+}
+
+.explorer-lesson.is-selected {
+  box-shadow: inset 2px 0 0 var(--lesson-state-color);
 }
 
 .explorer-lesson:hover {
@@ -2570,8 +2637,8 @@ const backlogStyles = `
   display: grid;
   grid-template-columns: 27px minmax(0,1fr) 95px 21px 17px;
   align-items: center;
-  gap: 7px;
-  padding: 5px 8px;
+  gap: 8px;
+  padding: 6px 9px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -2743,11 +2810,17 @@ const backlogStyles = `
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
+.backlog-progress-large.state-severe { --progress-color: #ef4444; }
+.backlog-progress-large.state-medium { --progress-color: #3b82f6; }
+.backlog-progress-large.state-review { --progress-color: #f59e0b; }
+.backlog-progress-large.state-mastery { --progress-color: #8b5cf6; }
+.backlog-progress-large.state-complete { --progress-color: #22c55e; }
+
 .backlog-progress-large span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: currentColor;
+  background: var(--progress-color, currentColor);
   transition: width 500ms var(--backlog-soft-ease);
 }
 
