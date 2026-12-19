@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Activity, BookOpen, ChevronDown, Target, TrendingUp } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Target, TrendingUp } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -42,6 +42,11 @@ export default function StatisticsView({
   const sessions = Array.isArray(data.sessions) ? data.sessions : [];
   const [dayRange, setDayRange] = useState(14);
   const [showDayRangeMenu, setShowDayRangeMenu] = useState(false);
+  const [selectedDayOffset, setSelectedDayOffset] = useState(0);
+
+  useEffect(() => {
+    setPeriod("day");
+  }, []);
 
   // Read the daily target directly from Settings.
   // No fixed target is stored in this component.
@@ -59,19 +64,22 @@ export default function StatisticsView({
   let chartData = [];
 
   if (period === "day") {
-    chartData = Array.from({ length: dayRange }, (_, index) => {
-      const date = new Date(now);
-      date.setDate(now.getDate() - (dayRange - 1) + index);
-      const key = toDateKey(date);
+    const selectedDate = new Date(now);
+    selectedDate.setHours(0, 0, 0, 0);
+    selectedDate.setDate(now.getDate() - selectedDayOffset);
 
-      return {
-        label: new Intl.DateTimeFormat(undefined, {
-          month: "short",
-          day: "numeric",
-        }).format(date),
-        minutes: stats.dayMinutes(key),
-      };
-    });
+    const selectedKey = toDateKey(selectedDate);
+
+    chartData = [{
+      label: new Intl.DateTimeFormat(undefined, {
+        weekday: "long",
+        month: "short",
+        day: "numeric",
+      }).format(selectedDate),
+      minutes: stats.dayMinutes(selectedKey),
+      dateKey: selectedKey,
+      date: selectedDate,
+    }];
   } else if (period === "week") {
     chartData = Array.from({ length: 8 }, (_, index) => {
       const start = new Date(week);
@@ -358,7 +366,7 @@ export default function StatisticsView({
             <h2 className="card-title">Study time</h2>
             <div className="card-caption">
               {period === "day"
-                ? `Daily totals over the last ${dayRange} days`
+                ? `Daily study time · ${dayRange}-day history`
                 : period === "week"
                   ? "Weekly totals over the last 8 weeks"
                   : "Monthly totals over the last 12 months"}
@@ -425,6 +433,7 @@ export default function StatisticsView({
                         className={`preset${dayRange === days ? " selected" : ""}`}
                         onClick={() => {
                           setDayRange(days);
+                          setSelectedDayOffset(0);
                           setShowDayRangeMenu(false);
                         }}
                         style={{ width: "100%", justifyContent: "flex-start" }}
@@ -440,36 +449,169 @@ export default function StatisticsView({
         </div>
 
         {sessions.length ? (
-          <div className="chart-wrap" style={{ height: 280 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                margin={{ top: 8, right: 10, left: -16, bottom: 0 }}
+          period === "day" ? (
+            <div
+              className="daily-stat-navigator"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "42px 1fr 42px",
+                alignItems: "center",
+                gap: 10,
+                minHeight: 220,
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Previous day"
+                className="preset"
+                disabled={selectedDayOffset >= dayRange - 1}
+                onClick={() =>
+                  setSelectedDayOffset((value) =>
+                    Math.min(value + 1, dayRange - 1)
+                  )
+                }
+                style={{
+                  width: 42,
+                  height: 42,
+                  padding: 0,
+                  display: "grid",
+                  placeItems: "center",
+                  justifySelf: "center",
+                  opacity: selectedDayOffset >= dayRange - 1 ? 0.35 : 1,
+                }}
               >
-                <CartesianGrid stroke="var(--line)" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  axisLine={false}
-                  tickLine={false}
-                  interval={period === "day" ? Math.max(1, Math.floor(dayRange / 10)) : 0}
-                  tick={{ fill: "var(--muted)", fontSize: 9 }}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "var(--muted)", fontSize: 9 }}
-                />
-                <Tooltip content={<ChartTip />} cursor={false} />
-                <Bar
-                  dataKey="minutes"
-                  fill="var(--accent)"
-                  radius={[5, 5, 0, 0]}
-                  maxBarSize={34}
-                  activeBar={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+                <ChevronLeft size={19} />
+              </button>
+
+              <div
+                style={{
+                  textAlign: "center",
+                  display: "grid",
+                  gap: 8,
+                }}
+              >
+                <div
+                  style={{
+                    color: "var(--muted)",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    textTransform: "capitalize",
+                  }}
+                >
+                  {chartData[0]?.label}
+                </div>
+
+                <div
+                  style={{
+                    color: "var(--ink)",
+                    fontSize: 34,
+                    lineHeight: 1,
+                    fontWeight: 750,
+                  }}
+                >
+                  {formatMinutes(chartData[0]?.minutes || 0)}
+                </div>
+
+                <div
+                  style={{
+                    color: "var(--muted)",
+                    fontSize: 11,
+                  }}
+                >
+                  focused study
+                </div>
+
+                <div
+                  style={{
+                    margin: "8px auto 0",
+                    width: "min(280px, 80%)",
+                    height: 7,
+                    borderRadius: 999,
+                    background: "var(--line)",
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: hasValidGoal
+                        ? `${Math.min(100, ((chartData[0]?.minutes || 0) / dailyGoal) * 100)}%`
+                        : "0%",
+                      height: "100%",
+                      borderRadius: "inherit",
+                      background: "var(--accent)",
+                      transition: "width 180ms ease",
+                    }}
+                  />
+                </div>
+
+                {hasValidGoal && (
+                  <div
+                    style={{
+                      color: "var(--muted)",
+                      fontSize: 10,
+                    }}
+                  >
+                    {formatMinutes(chartData[0]?.minutes || 0)} of{" "}
+                    {formatMinutes(dailyGoal)} goal
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Next day"
+                className="preset"
+                disabled={selectedDayOffset <= 0}
+                onClick={() =>
+                  setSelectedDayOffset((value) =>
+                    Math.max(value - 1, 0)
+                  )
+                }
+                style={{
+                  width: 42,
+                  height: 42,
+                  padding: 0,
+                  display: "grid",
+                  placeItems: "center",
+                  justifySelf: "center",
+                  opacity: selectedDayOffset <= 0 ? 0.35 : 1,
+                }}
+              >
+                <ChevronRight size={19} />
+              </button>
+            </div>
+          ) : (
+            <div className="chart-wrap" style={{ height: 280 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  margin={{ top: 8, right: 10, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid stroke="var(--line)" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    axisLine={false}
+                    tickLine={false}
+                    interval={0}
+                    tick={{ fill: "var(--muted)", fontSize: 9 }}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "var(--muted)", fontSize: 9 }}
+                  />
+                  <Tooltip content={<ChartTip />} cursor={false} />
+                  <Bar
+                    dataKey="minutes"
+                    fill="var(--accent)"
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={34}
+                    activeBar={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )
         ) : (
           <EmptyState
             icon={Activity}
