@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Target, TrendingUp } from "lucide-react";
+import { Activity, BookOpen, ChevronDown, Target, TrendingUp } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -486,70 +486,6 @@ export default function StatisticsView({
                   />
                 </AreaChart>
               </ResponsiveContainer>
-            </div>
-          ) : (
-            <div className="chart-wrap" style={{ height: 280 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={chartData}
-                  margin={{ top: 8, right: 10, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="var(--line)" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    axisLine={false}
-                    tickLine={false}
-                    interval={0}
-                    tick={{ fill: "var(--muted)", fontSize: 9 }}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "var(--muted)", fontSize: 9 }}
-                  />
-                  <Tooltip content={<ChartTip />} cursor={false} />
-                  <Bar
-                    dataKey="minutes"
-                    fill="var(--accent)"
-                    radius={[5, 5, 0, 0]}
-                    maxBarSize={34}
-                    activeBar={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )
-        ) : (
-          <EmptyState
-            icon={Activity}
-            title="No study history yet"
-            copy="Finish a focus session and your real study data will appear here."
-          />
-        )}
-              </div>
-
-              <button
-                type="button"
-                aria-label="Next day"
-                className="preset"
-                disabled={selectedDayOffset <= 0}
-                onClick={() =>
-                  setSelectedDayOffset((value) =>
-                    Math.max(value - 1, 0)
-                  )
-                }
-                style={{
-                  width: 42,
-                  height: 42,
-                  padding: 0,
-                  display: "grid",
-                  placeItems: "center",
-                  justifySelf: "center",
-                  opacity: selectedDayOffset <= 0 ? 0.35 : 1,
-                }}
-              >
-                <ChevronRight size={19} />
-              </button>
             </div>
           ) : (
             <div className="chart-wrap" style={{ height: 280 }}>
