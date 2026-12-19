@@ -19,12 +19,44 @@ import {
   getBestBacklogItem,
 } from '../utils/curriculumBacklog'
 
+const NEXT_CURRICULUM_LESSON_STORAGE_KEY =
+  'studyos-next-curriculum-lesson'
+
+const readLockedCurriculumLessonId = () => {
+  try {
+    return localStorage.getItem(
+      NEXT_CURRICULUM_LESSON_STORAGE_KEY
+    ) || null
+  } catch {
+    return null
+  }
+}
+
+const writeLockedCurriculumLessonId = (lessonId) => {
+  try {
+    if (lessonId) {
+      localStorage.setItem(
+        NEXT_CURRICULUM_LESSON_STORAGE_KEY,
+        lessonId
+      )
+    } else {
+      localStorage.removeItem(
+        NEXT_CURRICULUM_LESSON_STORAGE_KEY
+      )
+    }
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 export function useStudyOS() {
   const initial = useMemo(() => safeReadStorage(), [])
 
   const [data, setData] = useState(initial.data)
   const [storageWarning, setStorageWarning] = useState(initial.warning)
   const [minuteNow, setMinuteNow] = useState(Date.now())
+  const [lockedCurriculumLessonId, setLockedCurriculumLessonId] =
+    useState(readLockedCurriculumLessonId)
 
   const latest = useRef(data)
   latest.current = data
@@ -928,6 +960,8 @@ export function useStudyOS() {
       validateData(migrated)
 
       update(migrated)
+      setLockedCurriculumLessonId(null)
+      writeLockedCurriculumLessonId(null)
 
       setStorageWarning(null)
     },
@@ -937,6 +971,8 @@ export function useStudyOS() {
   // Reset workspace
   const reset = useCallback(() => {
     update(createEmptyData())
+    setLockedCurriculumLessonId(null)
+    writeLockedCurriculumLessonId(null)
     setStorageWarning(null)
   }, [update])
 
@@ -946,14 +982,102 @@ export function useStudyOS() {
     [data.tasks]
   )
 
-  // Unified next move: compare the best task with the best
-  // taught curriculum lesson without changing the existing
-  // task scoring behavior.
+  // Study backlog
+  const backlog = useMemo(
+    () =>
+      buildStudyBacklog(
+        data.curriculum
+      ),
+    [data.curriculum]
+  )
+
+  const backlogSummary = useMemo(
+    () =>
+      getBacklogSummary(
+        data.curriculum
+      ),
+    [data.curriculum]
+  )
+
+  const bestBacklogItem = useMemo(
+    () =>
+      getBestBacklogItem(
+        data.curriculum
+      ),
+    [data.curriculum]
+  )
+
+  // Once a curriculum lesson becomes the Next Move, keep it locked
+  // until it is mastered. Progressing from Study to Practice, Review,
+  // or Master must not make another lesson replace it.
+  useEffect(() => {
+    const lockedItem = lockedCurriculumLessonId
+      ? backlog.find(
+          (item) =>
+            item.id === lockedCurriculumLessonId
+        )
+      : null
+
+    if (lockedCurriculumLessonId && !lockedItem) {
+      setLockedCurriculumLessonId(null)
+      writeLockedCurriculumLessonId(null)
+      return
+    }
+
+    if (lockedCurriculumLessonId || !bestBacklogItem) {
+      return
+    }
+
+    const taskScore = Number.isFinite(nextTask?.score)
+      ? nextTask.score
+      : 0
+
+    const curriculumScore = Number.isFinite(
+      bestBacklogItem.score
+    )
+      ? bestBacklogItem.score
+      : 0
+
+    if (!nextTask || curriculumScore > taskScore) {
+      setLockedCurriculumLessonId(
+        bestBacklogItem.id
+      )
+      writeLockedCurriculumLessonId(
+        bestBacklogItem.id
+      )
+    }
+  }, [
+    backlog,
+    bestBacklogItem,
+    lockedCurriculumLessonId,
+    nextTask,
+  ])
+
+  // Unified next move. A locked curriculum lesson always stays here
+  // until it is mastered, then the normal scoring can choose the next one.
   const nextMove = useMemo(() => {
     const task = nextTask
-    const curriculumItem = getBestBacklogItem(
-      data.curriculum
-    )
+    const lockedItem = lockedCurriculumLessonId
+      ? backlog.find(
+          (item) =>
+            item.id === lockedCurriculumLessonId
+        )
+      : null
+
+    if (lockedItem) {
+      return {
+        source: 'curriculum',
+        type: 'curriculum',
+        item: lockedItem,
+        title: lockedItem.title,
+        subjectId: lockedItem.subjectId,
+        action: lockedItem.nextAction,
+        actionLabel: lockedItem.nextActionLabel,
+        score: lockedItem.score,
+      }
+    }
+
+    const curriculumItem = bestBacklogItem
 
     if (!task && !curriculumItem) {
       return null
@@ -1001,7 +1125,7 @@ export function useStudyOS() {
         subjectId: curriculumItem.subjectId,
         action: curriculumItem.nextAction,
         actionLabel: curriculumItem.nextActionLabel,
-        score: curriculumScore,
+        score: curriculumItem.score,
       }
     }
 
@@ -1013,34 +1137,11 @@ export function useStudyOS() {
       score: taskScore,
     }
   }, [
-    data.curriculum,
+    backlog,
+    bestBacklogItem,
+    lockedCurriculumLessonId,
     nextTask,
   ])
-
-  // Study backlog
-  const backlog = useMemo(
-    () =>
-      buildStudyBacklog(
-        data.curriculum
-      ),
-    [data.curriculum]
-  )
-
-  const backlogSummary = useMemo(
-    () =>
-      getBacklogSummary(
-        data.curriculum
-      ),
-    [data.curriculum]
-  )
-
-  const bestBacklogItem = useMemo(
-    () =>
-      getBestBacklogItem(
-        data.curriculum
-      ),
-    [data.curriculum]
-  )
 
   // Statistics
   const stats = useMemo(() => {
