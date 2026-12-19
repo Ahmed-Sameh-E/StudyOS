@@ -1,749 +1,708 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BookOpen,
+  ArrowRight,
   CalendarDays,
-  ChartNoAxesCombined,
   Check,
   CheckSquare2,
-  CircleHelp,
-  ChevronRight,
-  GraduationCap,
-  LayoutDashboard,
-  Menu,
-  Moon,
-  NotebookPen,
-  Search,
-  Settings2,
-  Sun,
-  Timer,
-  X,
+  Clock3,
+  Flame,
   Target,
-} from "lucide-react";
-import { useStudyOS } from "./hooks/useStudyOS";
-import { NAV_ITEMS, validateData } from "./data/studyData";
-import { IconButton } from "./components/ui";
-import EditorModal from "./components/EditorModal";
-import Dashboard from "./views/Dashboard";
-import FocusView from "./views/Focus";
-import TasksView from "./views/Tasks";
-import ScheduleView from "./views/Schedule";
-import SubjectsView from "./views/Subjects";
-import StudyBacklog from "./views/StudyBacklog";
-import GoalsView from "./views/Goals";
-import NotesView from "./views/Notes";
-import SettingsView from "./views/Settings";
-import { initials, today } from "./utils/formatters";
+} from 'lucide-react'
 
-const icons = {
-  LayoutDashboard,
-  Timer,
-  CheckSquare2,
-  CalendarDays,
-  BookOpen,
-  GraduationCap,
-  Target,
-  ChartNoAxesCombined,
-  NotebookPen,
-  Settings2,
-};
+import { EmptyState, SectionHeading } from '../components/ui'
 
-const StatisticsView = lazy(() => import("./views/Statistics"));
+import {
+  formatMinutes,
+  prettyDate,
+  toDateKey,
+  weekStart,
+} from '../utils/formatters'
 
-function App() {
-  const app = useStudyOS();
-  const { data, stats, nextTask } = app;
-  const [view, setView] = useState("dashboard");
-  const [modal, setModal] = useState(null);
-  const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [weekOffset, setWeekOffset] = useState(0);
-  const [taskFilter, setTaskFilter] = useState("all");
-  const [subjectFilter, setSubjectFilter] = useState("all");
-  const [chartPeriod, setChartPeriod] = useState("week");
-  const [backlogTarget, setBacklogTarget] = useState(null);
-  const searchRef = useRef(null);
-  const importRef = useRef(null);
-  const toastTimer = useRef(null);
+import { studyNow } from '../data/studyData'
 
-  const notify = (message, type = "success") => {
-    setToast({ message, type });
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 4000);
-  };
-
-  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle(
-      "dark",
-      data.settings.theme === "dark",
-    );
-  }, [data.settings.theme]);
-
-  useEffect(() => {
-    const onKey = (event) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === "k"
-      ) {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    if (app.storageWarning) notify(app.storageWarning, "error");
-  }, [app.storageWarning]);
-
-  const subjects = data.subjects;
-  const subjectById = (id) =>
-    subjects.find((subject) => subject.id === id);
-
-  const subjectLabel = (id) =>
-    subjectById(id)?.name || "No subject";
-
-  const openModal = (kind, item = null, extra = {}) =>
-    setModal({ kind, item, ...extra });
-
-  const closeModal = () => setModal(null);
-
-  const navigate = (next) => {
-    setView(next);
-    setDrawerOpen(false);
-    setSearch("");
-    setSearchOpen(false);
-  };
-
-  const openBacklogLesson = (subjectId, lessonId) => {
-    if (!subjectId || !lessonId) {
-      navigate("backlog");
-      return;
-    }
-
-    setBacklogTarget({
-      subjectId,
-      lessonId,
-    });
-    navigate("backlog");
-  };
-
-  const clearBacklogTarget = () => {
-    setBacklogTarget(null);
-  };
-
-  const setTheme = (theme) => {
-    app.setSetting("theme", theme);
-    notify(`${theme === "dark" ? "Dark" : "Light"} theme enabled.`);
-  };
-
-  const toggleComplete = (id) => app.toggleTask(id);
-
-  const toggleSubtask = (taskId, subtaskId) =>
-    app.toggleSubtask(taskId, subtaskId);
-
-  const searchResults = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (query.length < 2) return [];
-
-    const hits = [];
-
-    data.tasks.forEach((item) => {
-      if (
-        `${item.title} ${subjectLabel(item.subjectId)}`
-          .toLowerCase()
-          .includes(query)
-      ) {
-        hits.push({
-          kind: "task",
-          item,
-          label: item.title,
-        });
-      }
-    });
-
-    data.notes.forEach((item) => {
-      if (
-        `${item.title} ${item.content} ${subjectLabel(item.subjectId)}`
-          .toLowerCase()
-          .includes(query)
-      ) {
-        hits.push({
-          kind: "note",
-          item,
-          label: item.title,
-        });
-      }
-    });
-
-    data.events.forEach((item) => {
-      if (
-        `${item.title} ${item.notes} ${subjectLabel(item.subjectId)}`
-          .toLowerCase()
-          .includes(query)
-      ) {
-        hits.push({
-          kind: "event",
-          item,
-          label: item.title,
-        });
-      }
-    });
-
-    subjects.forEach((item) => {
-      if (item.name.toLowerCase().includes(query)) {
-        hits.push({
-          kind: "subject",
-          item,
-          label: item.name,
-        });
-      }
-    });
-
-    return hits.slice(0, 7);
-  }, [search, data.tasks, data.notes, data.events, subjects]);
-
-  const openSearchHit = (hit) => {
-    if (hit.kind === "task") {
-      navigate("tasks");
-      openModal("task", hit.item);
-    }
-
-    if (hit.kind === "note") {
-      navigate("notes");
-      openModal("note", hit.item);
-    }
-
-    if (hit.kind === "event") {
-      navigate("schedule");
-      openModal("event", hit.item);
-    }
-
-    if (hit.kind === "subject") {
-      navigate("subjects");
-    }
-  };
-
-  const addTask = () => openModal("task");
-
-  const addEvent = (date = today(), startTime = "15:00") =>
-    openModal("event", null, { date, startTime });
-
-  const addNote = () => openModal("note");
-
-  const addGoal = () => openModal("goal");
-
-  const goNav = (id) => navigate(id);
-
-  const doExport = () => {
-    try {
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json",
-      });
-
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = url;
-      link.download = `studyos-backup-${today()}.json`;
-      link.click();
-
-      URL.revokeObjectURL(url);
-
-      notify("Your StudyOS backup was downloaded.");
-    } catch {
-      notify(
-        "The backup could not be created in this browser.",
-        "error",
-      );
-    }
-  };
-
-  const onImportFile = async (event) => {
-    const file = event.target.files?.[0];
-
-    event.target.value = "";
-
-    if (!file) return;
-
-    try {
-      const parsed = JSON.parse(await file.text());
-
-      validateData(parsed);
-
-      if (
-        !window.confirm(
-          "Import this backup and replace the study space currently saved in this browser?",
-        )
-      ) {
-        return;
-      }
-
-      app.importData(parsed);
-
-      notify("Backup imported successfully.");
-    } catch (error) {
-      notify(
-        error instanceof SyntaxError
-          ? "This file is not valid JSON."
-          : error.message || "The backup could not be imported.",
-        "error",
-      );
-    }
-  };
-
-  const resetWorkspace = () => {
-    if (
-      !window.confirm(
-        "Clear all StudyOS records saved in this browser? Tasks, sessions, schedule items, goals, notes, and settings will be reset. Your four core subjects will remain. This cannot be undone unless you have a backup.",
-      )
-    ) {
-      return;
-    }
-
-    app.reset();
-
-    notify("Your workspace is now empty.");
-  };
-
-  const nav = (
-    <>
-      <div className="nav-label">Your workspace</div>
-
-      <nav className="nav-list" aria-label="Workspace navigation">
-        {NAV_ITEMS.map((item) => {
-          const Icon = icons[item.icon];
-
-          return (
-            <button
-              className={`nav-item${view === item.id ? " active" : ""}`}
-              key={item.id}
-              type="button"
-              title={item.label}
-              aria-label={item.label}
-              onClick={() => goNav(item.id)}
-              aria-current={view === item.id ? "page" : undefined}
-            >
-              <Icon size={16} strokeWidth={1.8} />
-
-              <span>{item.label}</span>
-
-              {item.id === "tasks" && (
-                <span className="nav-count">
-                  {
-                    data.tasks.filter(
-                      (task) => !task.completed,
-                    ).length
-                  }
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-    </>
-  );
-
-  const commonProps = {
+export default function Dashboard({
   data,
   stats,
   nextTask,
   app,
-  notify,
-  openModal,
   navigate,
-  openBacklogLesson,
   subjectById,
-  subjectLabel,
   toggleComplete,
+  openModal,
+  openBacklogLesson,
+}) {
+  const nextMove = app?.nextMove || (
+    nextTask
+      ? {
+          source: 'task',
+          type: 'task',
+          item: nextTask,
+          title: nextTask.title,
+          score: nextTask.score ?? 0,
+        }
+      : null
+  )
+  // Use the corrected StudyOS date instead of the device date.
+  const now = studyNow()
+  const currentDay = toDateKey(now)
 
-  addCurriculumNode: app.addCurriculumNode,
-  addCurriculumLessons: app.addCurriculumLessons,
-  renameCurriculumNode: app.renameCurriculumNode,
-  deleteCurriculumNode: app.deleteCurriculumNode,
-  setCurriculumTaught: app.setCurriculumTaught,
-};
+  const dailyGoal = data.settings.dailyGoalMinutes || 150
+
+  const tasksDue = data.tasks
+    .filter(
+      (task) =>
+        !task.completed &&
+        (!task.dueDate || task.dueDate <= currentDay),
+    )
+    .sort((a, b) =>
+      (a.dueDate || '').localeCompare(b.dueDate || ''),
+    )
+    .slice(0, 4)
+
+  const upcoming = data.events
+    .filter((event) => event.date >= currentDay)
+    .sort((a, b) =>
+      `${a.date}${a.startTime}`.localeCompare(
+        `${b.date}${b.startTime}`,
+      ),
+    )
+    .slice(0, 4)
+
+  const week = weekStart(now)
+
+  const chart = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(week)
+    date.setDate(week.getDate() + index)
+
+    const key = toDateKey(date)
+
+    return {
+      day: new Intl.DateTimeFormat(undefined, {
+        weekday: 'short',
+      }).format(date),
+      minutes: stats.dayMinutes(key),
+    }
+  })
 
   return (
-    <div className="app-shell">
-      {drawerOpen && (
-        <button
-          className="scrim"
-          type="button"
-          aria-label="Close navigation"
-          onClick={() => setDrawerOpen(false)}
-        />
-      )}
+    <>
+      <SectionHeading
+        eyebrow={prettyDate(currentDay, {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric',
+        })}
+        title={`Good ${
+          now.getHours() < 12
+            ? 'morning'
+            : now.getHours() < 18
+              ? 'afternoon'
+              : 'evening'
+        }, ${data.settings.studentName || 'Student'}.`}
+        copy="A clear view of what matters today."
+        action="New task"
+        onAction={() => openModal('task')}
+      />
 
-      <aside className={`sidebar${drawerOpen ? " drawer" : ""}`}>
-        <a
-          href="#dashboard"
-          className="brand"
-          onClick={(event) => {
-            event.preventDefault();
-            navigate("dashboard");
-          }}
-        >
-          <span className="brand-mark" aria-hidden="true">
-            S
-          </span>
-
-          <span className="brand-name">
-            Study<span>OS</span>
-          </span>
-        </a>
-
-        {nav}
-
-        <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <div className="note-overline">A note to self</div>
-
-            <strong>Small steps add up.</strong>
-
-            <p>
-              One focused block is enough to begin. Keep the next step simple.
-            </p>
-          </div>
-
-          <div className="profile">
-            <div className="avatar">
-              {initials(data.settings.studentName)}
-            </div>
-
-            <div className="profile-copy">
-              <div className="profile-name">
-                {data.settings.studentName || "Student"}
-              </div>
-
-              <div className="profile-sub">
-                Personal study space
+      <div className="grid dashboard-grid">
+        {/* Today's Study Time */}
+        <section className="card card-pad">
+          <div className="card-head">
+            <div>
+              <h2 className="card-title">Today’s study time</h2>
+              <div className="card-caption">
+                A little progress, consistently.
               </div>
             </div>
-          </div>
-        </div>
-      </aside>
 
-      <div className="main-area">
-        <header className="topbar">
-          <IconButton
-            className="mobile-menu"
-            label="Open navigation"
-            onClick={() => setDrawerOpen(true)}
+            <div className="mini-stat-icon">
+              <Clock3 size={16} />
+            </div>
+          </div>
+
+          <div className="metric">
+            {formatMinutes(stats.daily)}
+            <small>/ {formatMinutes(dailyGoal)}</small>
+          </div>
+
+          <div
+            className="progress-line"
+            aria-label={`${
+              Math.min(
+                100,
+                Math.round((stats.daily / dailyGoal) * 100),
+              )
+            }% of daily study goal`}
           >
-            <Menu size={18} />
-          </IconButton>
-
-          <div className="crumb">
-            <span>StudyOS</span>
-            <ChevronRight size={13} />
-
-            <strong>
-              {
-                NAV_ITEMS.find(
-                  (item) => item.id === view,
-                )?.label || "Overview"
-              }
-            </strong>
+            <span
+              style={{
+                width: `${
+                  Math.min(
+                    100,
+                    Math.round((stats.daily / dailyGoal) * 100),
+                  )
+                }%`,
+              }}
+            />
           </div>
 
-          <div className="search-wrap">
-            <div className="search-box">
-              <Search size={15} />
+          <div className="metric-sub">
+            <span>
+              {stats.daily >= dailyGoal
+                ? 'Daily goal reached. Nice work.'
+                : `${formatMinutes(
+                    Math.max(0, dailyGoal - stats.daily),
+                  )} to your daily goal`}
+            </span>
 
-              <input
-                ref={searchRef}
-                value={search}
-                onFocus={() => setSearchOpen(true)}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setSearchOpen(true);
-                }}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    searchResults[0]
-                  ) {
-                    openSearchHit(searchResults[0]);
-                  }
+            <span style={{ marginLeft: 'auto' }}>
+              {Math.min(
+                100,
+                Math.round((stats.daily / dailyGoal) * 100),
+              )}
+              %
+            </span>
+          </div>
+        </section>
 
-                  if (event.key === "Escape") {
-                    setSearchOpen(false);
-                  }
-                }}
-                placeholder="Search anything..."
-                aria-label="Search tasks, notes, schedule, and subjects"
-              />
+        {/* Open Tasks */}
+        <section className="card card-pad mini-stat">
+          <div className="mini-stat-top">
+            <span>Open tasks</span>
+            <span className="mini-stat-icon">
+              <CheckSquare2 size={15} />
+            </span>
+          </div>
 
-              <span className="key-hint">⌘ K</span>
+          <div>
+            <div className="metric">
+              {data.tasks.filter((task) => !task.completed).length}
             </div>
 
-            {searchOpen && search.trim().length > 1 && (
-              <div
-                className="search-results"
-                role="listbox"
-              >
-                {searchResults.length ? (
-                  searchResults.map((hit, index) => (
-                    <button
-                      className="search-result"
-                      type="button"
-                      key={`${hit.kind}-${hit.item.id}-${index}`}
-                      onMouseDown={(event) =>
-                        event.preventDefault()
-                      }
-                      onClick={() => openSearchHit(hit)}
-                    >
-                      <Search size={13} />
+            <div className="metric-sub">
+              {data.tasks.filter((task) => task.completed).length}{' '}
+              completed so far
+            </div>
+          </div>
 
-                      <span>{hit.label}</span>
+          <button
+            className="text-link"
+            type="button"
+            onClick={() => navigate('tasks')}
+          >
+            See your tasks <ArrowRight size={13} />
+          </button>
+        </section>
 
-                      <span className="result-type">
-                        {hit.kind}
+        {/* Current Streak */}
+        <section className="card card-pad mini-stat">
+          <div className="mini-stat-top">
+            <span>Current streak</span>
+            <span className="mini-stat-icon">
+              <Flame size={15} />
+            </span>
+          </div>
+
+          <div>
+            <div className="metric">
+              {stats.streak}{' '}
+              <small>
+                {stats.streak === 1 ? 'day' : 'days'}
+              </small>
+            </div>
+
+            <div className="metric-sub">
+              Longest streak: {stats.longest}{' '}
+              {stats.longest === 1 ? 'day' : 'days'}
+            </div>
+          </div>
+
+          <button
+            className="text-link"
+            type="button"
+            onClick={() => navigate('statistics')}
+          >
+            View your progress <ArrowRight size={13} />
+          </button>
+        </section>
+
+        {/* Your Next Move */}
+        <section className="card card-pad next-move-card">
+          <div className="card-head">
+            <div>
+              <h2 className="card-title">Your next move</h2>
+              <div className="card-caption">
+                {nextMove?.source === 'curriculum'
+                  ? 'The study step that matters most right now.'
+                  : 'The task that matters most right now.'}
+              </div>
+            </div>
+
+            <div className="mini-stat-icon">
+              <Target size={16} />
+            </div>
+          </div>
+
+          {nextMove ? (
+            <>
+              <div className="next-move-main">
+                <div className="next-move-title">
+                  {nextMove.title}
+                </div>
+
+                {nextMove.source === 'curriculum' ? (
+                  <>
+                    <div className="next-move-meta">
+                      <span>
+                        {subjectById(nextMove.subjectId)?.name ||
+                          'No subject'}
                       </span>
-                    </button>
-                  ))
+
+                      {Array.isArray(nextMove.item?.path) &&
+                        nextMove.item.path.length > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="next-move-path">
+                              {nextMove.item.path.join(' › ')}
+                            </span>
+                          </>
+                        )}
+                    </div>
+
+                    <div className="next-move-meta">
+                      <span>
+                        {nextMove.actionLabel || 'Study'}
+                      </span>
+
+                      {nextMove.item?.stateLabel && (
+                        <>
+                          <span>·</span>
+                          <span>{nextMove.item.stateLabel}</span>
+                        </>
+                      )}
+                    </div>
+
+                    {nextMove.item?.progress != null && (
+                      <div className="next-move-progress">
+                        {nextMove.item.progress}% lesson progress
+                      </div>
+                    )}
+                  </>
                 ) : (
-                  <div className="search-result muted">
-                    No matches found
-                  </div>
+                  <>
+                    <div className="next-move-meta">
+                      <span>
+                        {nextMove.item?.type === 'core'
+                          ? 'Core'
+                          : 'Routine'}
+                      </span>
+
+                      <span>·</span>
+
+                      <span>{nextMove.item?.priority}</span>
+
+                      {nextMove.item?.dueDate && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            {nextMove.item.dueDate === currentDay
+                              ? 'Due today'
+                              : prettyDate(nextMove.item.dueDate, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {Array.isArray(nextMove.item?.subtasks) &&
+                      nextMove.item.subtasks.length > 0 && (
+                        <div className="next-move-progress">
+                          {nextMove.item.subtasks.filter(
+                            (subtask) => subtask.completed,
+                          ).length}
+                          /{nextMove.item.subtasks.length} subtasks complete
+                        </div>
+                      )}
+                  </>
                 )}
               </div>
-            )}
+
+              <button
+                className="text-link"
+                type="button"
+                onClick={() => {
+                  if (nextMove.source === 'curriculum') {
+                    openBacklogLesson?.(
+                      nextMove.subjectId,
+                      nextMove.item?.id,
+                    )
+                    return
+                  }
+
+                  navigate('tasks')
+                }}
+              >
+                {nextMove.source === 'curriculum'
+                  ? 'Open lesson'
+                  : 'Open tasks'}{' '}
+                <ArrowRight size={13} />
+              </button>
+            </>
+          ) : (
+            <EmptyState
+              icon={Target}
+              title="You're all clear"
+              copy="No pending tasks or study backlog items. Add something when you're ready."
+              action="Add task"
+              onAction={() => openModal('task')}
+            />
+          )}
+        </section>
+
+        {/* Weekly Chart */}
+        <section className="card card-pad dash-chart">
+          <div className="card-head">
+            <div>
+              <h2 className="card-title">
+                Your week, at a glance
+              </h2>
+              <div className="card-caption">
+                Study minutes by day
+              </div>
+            </div>
+
+            <button
+              className="text-link"
+              type="button"
+              onClick={() => navigate('statistics')}
+            >
+              Full report <ArrowRight size={13} />
+            </button>
           </div>
 
-          <div className="top-actions">
-            <IconButton
-              label={
-                data.settings.theme === "dark"
-                  ? "Switch to light theme"
-                  : "Switch to dark theme"
-              }
-              onClick={() =>
-                setTheme(
-                  data.settings.theme === "dark"
-                    ? "light"
-                    : "dark",
-                )
-              }
-            >
-              {data.settings.theme === "dark" ? (
-                <Sun size={16} />
-              ) : (
-                <Moon size={16} />
-              )}
-            </IconButton>
-
-            <IconButton
-              label="Open settings"
-              onClick={() => navigate("settings")}
-            >
-              <Settings2 size={16} />
-            </IconButton>
+          <div className="chart-wrap">
+            <WeeklyChart data={chart} />
           </div>
-        </header>
+        </section>
 
-        <main
-          className="content"
-          id="main"
-          onClick={() => {
-            if (searchOpen) setSearchOpen(false);
-          }}
-        >
-          {view === "dashboard" && (
-            <Dashboard {...commonProps} />
-          )}
+        {/* Tasks Due */}
+        <section className="card card-pad task-preview">
+          <div className="card-head">
+            <div>
+              <h2 className="card-title">Due today</h2>
+              <div className="card-caption">
+                {tasksDue.length} tasks need a little attention
+              </div>
+            </div>
 
-          {view === "focus" && (
-            <FocusView
-              {...commonProps}
-              timerRemainingSeconds={
-                app.timerRemainingSeconds
-              }
-              notify={notify}
-            />
-          )}
-
-          {view === "tasks" && (
-            <TasksView
-              {...commonProps}
-              toggleSubtask={toggleSubtask}
-              filter={taskFilter}
-              setFilter={setTaskFilter}
-              subjectFilter={subjectFilter}
-              setSubjectFilter={setSubjectFilter}
-            />
-          )}
-
-          {view === "schedule" && (
-            <ScheduleView
-              {...commonProps}
-              weekOffset={weekOffset}
-              setWeekOffset={setWeekOffset}
-              addEvent={addEvent}
-            />
-          )}
-
-          {view === "subjects" && (
-            <SubjectsView {...commonProps} />
-          )}
-
-          {view === "backlog" && (
-            <StudyBacklog
-              {...commonProps}
-              backlogTarget={backlogTarget}
-              onBacklogTargetHandled={clearBacklogTarget}
-            />
-          )}
-
-          {view === "goals" && (
-            <GoalsView
-              {...commonProps}
-              addGoal={addGoal}
-            />
-          )}
-
-          {view === "statistics" && (
-            <Suspense
-              fallback={
-                <section className="card card-pad">
-                  Loading statistics…
-                </section>
-              }
+            <button
+              className="text-link"
+              type="button"
+              onClick={() => navigate('tasks')}
             >
-              <StatisticsView
-                {...commonProps}
-                period={chartPeriod}
-                setPeriod={setChartPeriod}
+              All tasks <ArrowRight size={13} />
+            </button>
+          </div>
+
+          {tasksDue.length ? (
+            tasksDue.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                subject={subjectById(task.subjectId)}
+                onToggle={() => toggleComplete(task.id)}
               />
-            </Suspense>
-          )}
-
-          {view === "notes" && (
-            <NotesView
-              {...commonProps}
-              addNote={addNote}
+            ))
+          ) : (
+            <EmptyState
+              icon={CheckSquare2}
+              title="Nothing pressing today"
+              copy="Your tasks are clear. Add one when something comes up."
+              action="Add task"
+              onAction={() => openModal('task')}
             />
           )}
+        </section>
 
-          {view === "settings" && (
-            <SettingsView
-              {...commonProps}
-              setTheme={setTheme}
-              onExport={doExport}
-              onImport={() =>
-                importRef.current?.click()
-              }
-              onReset={resetWorkspace}
-              onName={(value) =>
-                app.setSetting(
-                  "studentName",
-                  value,
-                )
-              }
-              onDailyGoal={(value) =>
-                app.setSetting(
-                  "dailyGoalMinutes",
-                  value,
-                )
-              }
-            />
-          )}
-
-          <input
-            ref={importRef}
-            hidden
-            type="file"
-            accept="application/json,.json"
-            onChange={onImportFile}
-          />
-        </main>
-      </div>
-
-      <nav
-        className="phone-nav"
-        aria-label="Quick navigation"
-      >
-        {[
-          "dashboard",
-          "focus",
-          "tasks",
-          "schedule",
-          "notes",
-        ].map((id) => {
-          const item = NAV_ITEMS.find(
-            (navItem) => navItem.id === id,
-          );
-
-          const Icon = icons[item.icon];
-
-          return (
-            <button
-              type="button"
-              key={id}
-              className={view === id ? "active" : ""}
-              onClick={() => navigate(id)}
-              aria-current={
-                view === id ? "page" : undefined
-              }
-            >
-              <Icon size={17} />
-
-              <span>
-                {id === "dashboard"
-                  ? "Home"
-                  : item.label.replace(" timer", "")}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {toast && (
-        <div
-          className="toast-stack"
-          role="status"
-          aria-live="polite"
-        >
-          <div
-            className={`toast ${
-              toast.type === "error" ? "error" : ""
-            }`}
-          >
-            {toast.type === "error" ? (
-              <CircleHelp size={15} />
-            ) : (
-              <Check size={15} />
-            )}
-
-            <span>{toast.message}</span>
+        {/* Upcoming Events */}
+        <section className="card card-pad up-next">
+          <div className="card-head">
+            <div>
+              <h2 className="card-title">Coming up</h2>
+              <div className="card-caption">
+                Your next school and study events
+              </div>
+            </div>
 
             <button
+              className="text-link"
               type="button"
-              aria-label="Dismiss notification"
-              onClick={() => setToast(null)}
+              onClick={() => navigate('schedule')}
             >
-              <X size={14} />
+              Open schedule <ArrowRight size={13} />
             </button>
           </div>
-        </div>
-      )}
 
-      {modal && (
-        <EditorModal
-          modal={modal}
-          close={closeModal}
-          {...commonProps}
-        />
-      )}
-    </div>
-  );
+          {upcoming.length ? (
+            upcoming.map((event) => (
+              <EventRow
+                key={event.id}
+                event={event}
+                subject={subjectById(event.subjectId)}
+                currentDay={currentDay}
+              />
+            ))
+          ) : (
+            <EmptyState
+              icon={CalendarDays}
+              title="Your calendar is open"
+              copy="Add an event to make space for the work ahead."
+              action="Add event"
+              onAction={() => navigate('schedule')}
+            />
+          )}
+        </section>
+      </div>
+    </>
+  )
 }
 
-export default App;
+function WeeklyChart({ data }) {
+  const width = 700
+  const height = 205
+  const left = 34
+  const right = 10
+  const top = 8
+  const bottom = 24
+
+  const max = Math.max(
+    20,
+    Math.ceil(
+      Math.max(...data.map((item) => item.minutes), 0) / 20,
+    ) * 20,
+  )
+
+  const plotWidth = width - left - right
+  const plotHeight = height - top - bottom
+
+  const points = data.map((item, index) => ({
+    ...item,
+    x:
+      left +
+      (data.length <= 1
+        ? 0
+        : (index / (data.length - 1)) * plotWidth),
+    y:
+      top +
+      plotHeight -
+      (item.minutes / max) * plotHeight,
+  }))
+
+  const line = points.reduce((path, point, index) => {
+    if (index === 0) {
+      return `M ${point.x} ${point.y}`
+    }
+
+    const previous = points[index - 1]
+    const midpoint = (previous.x + point.x) / 2
+
+    return `${path} C ${midpoint} ${previous.y}, ${midpoint} ${point.y}, ${point.x} ${point.y}`
+  }, '')
+
+  const area = `${line} L ${
+    points.at(-1)?.x || left
+  } ${height - bottom} L ${
+    points[0]?.x || left
+  } ${height - bottom} Z`
+
+  const ticks = Array.from(
+    { length: 5 },
+    (_, index) => Math.round((max * index) / 4),
+  )
+
+  return (
+    <svg
+      className="weekly-chart"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label="Study minutes by day this week"
+    >
+      <defs>
+        <linearGradient
+          id="weekly-chart-fill"
+          x1="0"
+          y1="0"
+          x2="0"
+          y2="1"
+        >
+          <stop
+            offset="0%"
+            stopColor="var(--accent)"
+            stopOpacity=".28"
+          />
+          <stop
+            offset="95%"
+            stopColor="var(--accent)"
+            stopOpacity="0"
+          />
+        </linearGradient>
+      </defs>
+
+      {ticks.map((tick) => {
+        const y =
+          top + plotHeight - (tick / max) * plotHeight
+
+        return (
+          <g key={tick}>
+            <line
+              x1={left}
+              y1={y}
+              x2={width - right}
+              y2={y}
+              stroke="var(--line)"
+            />
+
+            <text
+              x={left - 8}
+              y={y + 3}
+              textAnchor="end"
+              fill="var(--muted)"
+              fontSize="10"
+            >
+              {tick}
+            </text>
+          </g>
+        )
+      })}
+
+      <path d={area} fill="url(#weekly-chart-fill)" />
+
+      <path
+        d={line}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+
+      {points.map((point) => (
+        <g key={point.day}>
+          <circle
+            cx={point.x}
+            cy={point.y}
+            r="3"
+            fill="var(--accent)"
+          >
+            <title>
+              {point.day}: {point.minutes} minutes
+            </title>
+          </circle>
+
+          <text
+            x={point.x}
+            y={height - 5}
+            textAnchor="middle"
+            fill="var(--muted)"
+            fontSize="10"
+          >
+            {point.day}
+          </text>
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+function TaskRow({ task, subject, onToggle }) {
+  return (
+    <div className="task-row">
+      <button
+        type="button"
+        aria-label={
+          task.completed
+            ? `Mark ${task.title} incomplete`
+            : `Complete ${task.title}`
+        }
+        className={`check-button${
+          task.completed ? ' checked' : ''
+        }`}
+        onClick={onToggle}
+      >
+        {task.completed && <Check size={12} />}
+      </button>
+
+      <div className="task-row-main">
+        <div
+          className={`task-title${
+            task.completed ? ' done' : ''
+          }`}
+        >
+          {task.title}
+        </div>
+
+        <div className="task-meta">
+          <span>{subject?.name || 'No subject'}</span>
+          <span>·</span>
+          <span>
+            {task.dueDate
+              ? prettyDate(task.dueDate, {
+                  month: 'short',
+                  day: 'numeric',
+                })
+              : 'No due date'}
+          </span>
+        </div>
+      </div>
+
+      <span className={`priority ${task.priority}`}>
+        <i className="priority-dot" />
+        {task.priority}
+      </span>
+    </div>
+  )
+}
+
+function EventRow({ event, subject, currentDay }) {
+  const kindColors = {
+    school: '#8395ba',
+    lesson: '#d29b4d',
+    study: '#5e997f',
+    exam: '#c7796b',
+  }
+
+  return (
+    <div className="event-row">
+      <div className="event-time">
+        {event.date === currentDay
+          ? 'Today'
+          : prettyDate(event.date, {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+            })}
+        <br />
+        {event.startTime}
+      </div>
+
+      <div
+        className="event-mark"
+        style={{
+          background:
+            kindColors[event.type] || 'var(--accent)',
+        }}
+      />
+
+      <div className="event-details">
+        <strong>{event.title}</strong>
+        <span>
+          {subject?.name || 'No subject'}
+          {event.endTime ? ` · until ${event.endTime}` : ''}
+        </span>
+      </div>
+
+      <span className="event-kind">{event.type}</span>
+    </div>
+  )
+}
