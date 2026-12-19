@@ -61,7 +61,7 @@ function App() {
   const [weekOffset, setWeekOffset] = useState(0);
   const [taskFilter, setTaskFilter] = useState("all");
   const [subjectFilter, setSubjectFilter] = useState("all");
-  const [chartPeriod, setChartPeriod] = useState("week");
+  const [chartPeriod, setChartPeriod] = useState("day");
   const [backlogTarget, setBacklogTarget] = useState(null);
   const searchRef = useRef(null);
   const importRef = useRef(null);
