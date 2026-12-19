@@ -444,81 +444,74 @@ export default function StatisticsView({
         </div>
 
         {sessions.length ? (
-          period === "day" ? (
-            <div className="chart-wrap" style={{ height: 280 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={chartData}
-                  margin={{ top: 12, right: 12, left: -16, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="dailyStudyTimeFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="var(--accent)" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
+          <div className="chart-wrap" style={{ height: 280 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={chartData}
+                margin={{ top: 12, right: 12, left: -16, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="studyTimeFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.34} />
+                    <stop offset="70%" stopColor="var(--accent)" stopOpacity={0.10} />
+                    <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.015} />
+                  </linearGradient>
+                </defs>
 
-                  <CartesianGrid stroke="var(--line)" vertical={false} />
+                <CartesianGrid
+                  stroke="var(--line)"
+                  strokeDasharray="3 5"
+                  vertical={false}
+                />
 
-                  <XAxis
-                    dataKey="label"
-                    axisLine={false}
-                    tickLine={false}
-                    interval={Math.max(1, Math.floor(dayRange / 10))}
-                    tick={{ fill: "var(--muted)", fontSize: 9 }}
-                  />
+                <XAxis
+                  dataKey="label"
+                  axisLine={false}
+                  tickLine={false}
+                  interval={
+                    period === "day"
+                      ? Math.max(1, Math.floor(dayRange / 10))
+                      : period === "week"
+                        ? 0
+                        : 1
+                  }
+                  tick={{ fill: "var(--muted)", fontSize: 9 }}
+                  minTickGap={18}
+                />
 
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "var(--muted)", fontSize: 9 }}
-                  />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                  tick={{ fill: "var(--muted)", fontSize: 9 }}
+                />
 
-                  <Tooltip content={<ChartTip />} cursor={false} />
+                <Tooltip
+                  content={<ChartTip />}
+                  cursor={{
+                    stroke: "var(--accent)",
+                    strokeOpacity: 0.18,
+                    strokeDasharray: "4 4",
+                  }}
+                />
 
-                  <Area
-                    type="monotone"
-                    dataKey="minutes"
-                    stroke="var(--accent)"
-                    strokeWidth={2.5}
-                    fill="url(#dailyStudyTimeFill)"
-                    activeDot={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <div className="chart-wrap" style={{ height: 280 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={chartData}
-                  margin={{ top: 8, right: 10, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="var(--line)" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    axisLine={false}
-                    tickLine={false}
-                    interval={0}
-                    tick={{ fill: "var(--muted)", fontSize: 9 }}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "var(--muted)", fontSize: 9 }}
-                  />
-                  <Tooltip content={<ChartTip />} cursor={false} />
-                  <Bar
-                    dataKey="minutes"
-                    fill="var(--accent)"
-                    radius={[5, 5, 0, 0]}
-                    maxBarSize={34}
-                    activeBar={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )
+                <Area
+                  type="monotone"
+                  dataKey="minutes"
+                  stroke="var(--accent)"
+                  strokeWidth={2.75}
+                  fill="url(#studyTimeFill)"
+                  activeDot={{
+                    r: 4,
+                    fill: "var(--accent)",
+                    stroke: "var(--card)",
+                    strokeWidth: 2,
+                  }}
+                  dot={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         ) : (
           <EmptyState
             icon={Activity}
