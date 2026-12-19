@@ -62,6 +62,7 @@ function App() {
   const [taskFilter, setTaskFilter] = useState("all");
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [chartPeriod, setChartPeriod] = useState("week");
+  const [backlogTarget, setBacklogTarget] = useState(null);
   const searchRef = useRef(null);
   const importRef = useRef(null);
   const toastTimer = useRef(null);
@@ -117,6 +118,23 @@ function App() {
     setDrawerOpen(false);
     setSearch("");
     setSearchOpen(false);
+  };
+
+  const openBacklogLesson = (subjectId, lessonId) => {
+    if (!subjectId || !lessonId) {
+      navigate("backlog");
+      return;
+    }
+
+    setBacklogTarget({
+      subjectId,
+      lessonId,
+    });
+    navigate("backlog");
+  };
+
+  const clearBacklogTarget = () => {
+    setBacklogTarget(null);
   };
 
   const setTheme = (theme) => {
@@ -340,6 +358,7 @@ function App() {
   notify,
   openModal,
   navigate,
+  openBacklogLesson,
   subjectById,
   subjectLabel,
   toggleComplete,
@@ -576,7 +595,11 @@ function App() {
           )}
 
           {view === "backlog" && (
-            <StudyBacklog {...commonProps} />
+            <StudyBacklog
+              {...commonProps}
+              backlogTarget={backlogTarget}
+              onBacklogTargetHandled={clearBacklogTarget}
+            />
           )}
 
           {view === "goals" && (
