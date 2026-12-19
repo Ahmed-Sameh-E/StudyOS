@@ -42,7 +42,6 @@ export default function StatisticsView({
   const sessions = Array.isArray(data.sessions) ? data.sessions : [];
   const [dayRange, setDayRange] = useState(14);
   const [showDayRangeMenu, setShowDayRangeMenu] = useState(false);
-  const [selectedDayOffset, setSelectedDayOffset] = useState(0);
 
   useEffect(() => {
     setPeriod("day");
@@ -64,22 +63,19 @@ export default function StatisticsView({
   let chartData = [];
 
   if (period === "day") {
-    const selectedDate = new Date(now);
-    selectedDate.setHours(0, 0, 0, 0);
-    selectedDate.setDate(now.getDate() - selectedDayOffset);
+    chartData = Array.from({ length: dayRange }, (_, index) => {
+      const date = new Date(now);
+      date.setDate(now.getDate() - (dayRange - 1) + index);
+      const key = toDateKey(date);
 
-    const selectedKey = toDateKey(selectedDate);
-
-    chartData = [{
-      label: new Intl.DateTimeFormat(undefined, {
-        weekday: "long",
-        month: "short",
-        day: "numeric",
-      }).format(selectedDate),
-      minutes: stats.dayMinutes(selectedKey),
-      dateKey: selectedKey,
-      date: selectedDate,
-    }];
+      return {
+        label: new Intl.DateTimeFormat(undefined, {
+          month: "short",
+          day: "numeric",
+        }).format(date),
+        minutes: stats.dayMinutes(key),
+      };
+    });
   } else if (period === "week") {
     chartData = Array.from({ length: 8 }, (_, index) => {
       const start = new Date(week);
@@ -366,7 +362,7 @@ export default function StatisticsView({
             <h2 className="card-title">Study time</h2>
             <div className="card-caption">
               {period === "day"
-                ? `Daily study time · ${dayRange}-day history`
+                ? `Daily study time · Last ${dayRange} days`
                 : period === "week"
                   ? "Weekly totals over the last 8 weeks"
                   : "Monthly totals over the last 12 months"}
@@ -433,7 +429,6 @@ export default function StatisticsView({
                         className={`preset${dayRange === days ? " selected" : ""}`}
                         onClick={() => {
                           setDayRange(days);
-                          setSelectedDayOffset(0);
                           setShowDayRangeMenu(false);
                         }}
                         style={{ width: "100%", justifyContent: "flex-start" }}
@@ -450,111 +445,87 @@ export default function StatisticsView({
 
         {sessions.length ? (
           period === "day" ? (
-            <div
-              className="daily-stat-navigator"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "42px 1fr 42px",
-                alignItems: "center",
-                gap: 10,
-                minHeight: 220,
-              }}
-            >
-              <button
-                type="button"
-                aria-label="Previous day"
-                className="preset"
-                disabled={selectedDayOffset >= dayRange - 1}
-                onClick={() =>
-                  setSelectedDayOffset((value) =>
-                    Math.min(value + 1, dayRange - 1)
-                  )
-                }
-                style={{
-                  width: 42,
-                  height: 42,
-                  padding: 0,
-                  display: "grid",
-                  placeItems: "center",
-                  justifySelf: "center",
-                  opacity: selectedDayOffset >= dayRange - 1 ? 0.35 : 1,
-                }}
-              >
-                <ChevronLeft size={19} />
-              </button>
-
-              <div
-                style={{
-                  textAlign: "center",
-                  display: "grid",
-                  gap: 8,
-                }}
-              >
-                <div
-                  style={{
-                    color: "var(--muted)",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    textTransform: "capitalize",
-                  }}
+            <div className="chart-wrap" style={{ height: 280 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={chartData}
+                  margin={{ top: 12, right: 12, left: -16, bottom: 0 }}
                 >
-                  {chartData[0]?.label}
-                </div>
+                  <defs>
+                    <linearGradient id="dailyStudyTimeFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="var(--accent)" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
 
-                <div
-                  style={{
-                    color: "var(--ink)",
-                    fontSize: 34,
-                    lineHeight: 1,
-                    fontWeight: 750,
-                  }}
-                >
-                  {formatMinutes(chartData[0]?.minutes || 0)}
-                </div>
+                  <CartesianGrid stroke="var(--line)" vertical={false} />
 
-                <div
-                  style={{
-                    color: "var(--muted)",
-                    fontSize: 11,
-                  }}
-                >
-                  focused study
-                </div>
-
-                <div
-                  style={{
-                    margin: "8px auto 0",
-                    width: "min(280px, 80%)",
-                    height: 7,
-                    borderRadius: 999,
-                    background: "var(--line)",
-                    overflow: "hidden",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: hasValidGoal
-                        ? `${Math.min(100, ((chartData[0]?.minutes || 0) / dailyGoal) * 100)}%`
-                        : "0%",
-                      height: "100%",
-                      borderRadius: "inherit",
-                      background: "var(--accent)",
-                      transition: "width 180ms ease",
-                    }}
+                  <XAxis
+                    dataKey="label"
+                    axisLine={false}
+                    tickLine={false}
+                    interval={Math.max(1, Math.floor(dayRange / 10))}
+                    tick={{ fill: "var(--muted)", fontSize: 9 }}
                   />
-                </div>
 
-                {hasValidGoal && (
-                  <div
-                    style={{
-                      color: "var(--muted)",
-                      fontSize: 10,
-                    }}
-                  >
-                    {formatMinutes(chartData[0]?.minutes || 0)} of{" "}
-                    {formatMinutes(dailyGoal)} goal
-                  </div>
-                )}
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "var(--muted)", fontSize: 9 }}
+                  />
+
+                  <Tooltip content={<ChartTip />} cursor={false} />
+
+                  <Area
+                    type="monotone"
+                    dataKey="minutes"
+                    stroke="var(--accent)"
+                    strokeWidth={2.5}
+                    fill="url(#dailyStudyTimeFill)"
+                    activeDot={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="chart-wrap" style={{ height: 280 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  margin={{ top: 8, right: 10, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid stroke="var(--line)" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    axisLine={false}
+                    tickLine={false}
+                    interval={0}
+                    tick={{ fill: "var(--muted)", fontSize: 9 }}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "var(--muted)", fontSize: 9 }}
+                  />
+                  <Tooltip content={<ChartTip />} cursor={false} />
+                  <Bar
+                    dataKey="minutes"
+                    fill="var(--accent)"
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={34}
+                    activeBar={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )
+        ) : (
+          <EmptyState
+            icon={Activity}
+            title="No study history yet"
+            copy="Finish a focus session and your real study data will appear here."
+          />
+        )}
               </div>
 
               <button
