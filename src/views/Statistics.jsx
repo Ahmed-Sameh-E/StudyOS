@@ -19,6 +19,7 @@ import {
 } from "recharts";
 
 import { EmptyState, SectionHeading, ChartTip } from "../components/ui";
+import { studyNow } from "../data/studyData";
 
 import {
   formatHours,
@@ -35,7 +36,9 @@ export default function StatisticsView({
   setPeriod,
   subjectById,
 }) {
-  const now = new Date();
+  // Use StudyOS's corrected date instead of the device date.
+  // This keeps Statistics correct even if the device calendar is wrong.
+  const now = studyNow();
   const sessions = Array.isArray(data.sessions) ? data.sessions : [];
   const [dayRange, setDayRange] = useState(14);
 
