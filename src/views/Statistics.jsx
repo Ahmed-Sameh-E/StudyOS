@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Activity, BookOpen, Target, TrendingUp } from "lucide-react";
+import { Activity, BookOpen, ChevronDown, Target, TrendingUp } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -41,6 +41,7 @@ export default function StatisticsView({
   const now = studyNow();
   const sessions = Array.isArray(data.sessions) ? data.sessions : [];
   const [dayRange, setDayRange] = useState(14);
+  const [showDayRangeMenu, setShowDayRangeMenu] = useState(false);
 
   // Read the daily target directly from Settings.
   // No fixed target is stored in this component.
@@ -381,24 +382,59 @@ export default function StatisticsView({
             ))}
 
             {period === "day" && (
-              <>
-                <span
-                  className="card-caption"
-                  style={{ marginLeft: 4, whiteSpace: "nowrap" }}
+              <div style={{ position: "relative" }}>
+                <button
+                  className="preset selected"
+                  type="button"
+                  onClick={() => setShowDayRangeMenu((open) => !open)}
+                  aria-expanded={showDayRangeMenu}
+                  aria-haspopup="menu"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
                 >
-                  Range
-                </span>
-                {[14, 30, 60, 90, 180, 365].map((days) => (
-                  <button
-                    className={`preset${dayRange === days ? " selected" : ""}`}
-                    key={days}
-                    type="button"
-                    onClick={() => setDayRange(days)}
+                  {dayRange === 365 ? "1 year" : `${dayRange} days`}
+                  <ChevronDown
+                    size={13}
+                    style={{
+                      transform: showDayRangeMenu ? "rotate(180deg)" : "none",
+                      transition: "transform 160ms ease",
+                    }}
+                  />
+                </button>
+
+                {showDayRangeMenu && (
+                  <div
+                    role="menu"
+                    style={{
+                      position: "absolute",
+                      top: "calc(100% + 6px)",
+                      right: 0,
+                      zIndex: 20,
+                      minWidth: 120,
+                      padding: 5,
+                      border: "1px solid var(--line)",
+                      borderRadius: 10,
+                      background: "var(--card)",
+                      boxShadow: "0 10px 24px rgba(0,0,0,.12)",
+                    }}
                   >
-                    {days === 365 ? "1 year" : `${days}d`}
-                  </button>
-                ))}
-              </>
+                    {[14, 30, 60, 90, 180, 365].map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        role="menuitem"
+                        className={`preset${dayRange === days ? " selected" : ""}`}
+                        onClick={() => {
+                          setDayRange(days);
+                          setShowDayRangeMenu(false);
+                        }}
+                        style={{ width: "100%", justifyContent: "flex-start" }}
+                      >
+                        {days === 365 ? "1 year" : `${days} days`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
