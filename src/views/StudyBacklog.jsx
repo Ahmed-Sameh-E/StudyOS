@@ -14,7 +14,7 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ACTIONS,
   getActionLabel,
@@ -591,9 +591,6 @@ function FolderNode({
   level = 0,
   allLessons = lessons,
 }) {
-  const [open, setOpen] =
-    useState(level === 0);
-
   const nodeLessons =
     useMemo(() => {
       if (!node) {
@@ -601,34 +598,34 @@ function FolderNode({
       }
 
       const prefix =
-        Array.isArray(
-          node.path,
-        )
+        Array.isArray(node.path)
           ? node.path
           : [];
 
-      return lessons.filter(
-        (lesson) => {
-          if (
-            lesson.path.length <
-            prefix.length
-          ) {
-            return false;
-          }
+      return lessons.filter((lesson) => {
+        if (lesson.path.length < prefix.length) {
+          return false;
+        }
 
-          return prefix.every(
-            (item, index) =>
-              item?.id ===
-              lesson.path[
-                index
-              ]?.id,
-          );
-        },
-      );
-    }, [
-      lessons,
-      node,
-    ]);
+        return prefix.every(
+          (item, index) =>
+            item?.id === lesson.path[index]?.id,
+        );
+      });
+    }, [lessons, node]);
+
+  const containsSelectedLesson = nodeLessons.some(
+    (lesson) => lesson.id === selectedLessonId,
+  );
+
+  const [open, setOpen] =
+    useState(level === 0 || containsSelectedLesson);
+
+  useEffect(() => {
+    if (containsSelectedLesson) {
+      setOpen(true);
+    }
+  }, [containsSelectedLesson]);
 
   const stats =
     getNodeStats(
@@ -1154,6 +1151,8 @@ export default function StudyBacklog({
   data,
   app,
   notify,
+  backlogTarget,
+  onBacklogTargetHandled,
 }) {
   const subjects =
     Array.isArray(
@@ -1186,6 +1185,31 @@ export default function StudyBacklog({
 
   const [showSearch, setShowSearch] =
     useState(false);
+
+  useEffect(() => {
+    if (!backlogTarget?.lessonId) {
+      return;
+    }
+
+    const subjectExists = subjects.some(
+      (subject) => subject.id === backlogTarget.subjectId,
+    );
+
+    if (!subjectExists) {
+      return;
+    }
+
+    setSelectedSubjectId(backlogTarget.subjectId);
+    setSelectedLessonId(backlogTarget.lessonId);
+    setFilter("all");
+    setSearch("");
+    setShowSearch(false);
+    onBacklogTargetHandled?.();
+  }, [
+    backlogTarget,
+    subjects,
+    onBacklogTargetHandled,
+  ]);
 
   const backlogMap =
     useMemo(() => {
